@@ -1,0 +1,434 @@
+// SafeHer database schema (MySQL + Prisma)
+//
+// Privacy design notes
+// - Fields ending in `Enc` hold AES-256-GCM ciphertext produced by src/utils/crypto.ts.
+//   They are never returned raw by the API and are decrypted only for authorised viewers.
+// - Fields ending in `Hash` are keyed HMAC-SHA256 digests used for lookups
+//   (e.g. find a user by phone number for SMS/USSD) without storing the value in clear.
+// - Emergency contacts are NOT platform accounts. They receive notifications and, only
+//   when the survivor opts in for a specific event, a time-limited location link.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  SURVIVOR
+  ORG_STAFF
+  ADMIN
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        RoleName @unique
+  description String   @db.VarChar(255)
+  /// JSON array of permission strings, e.g. ["reports:read_sensitive"]
+  permissions Json
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Char(36)
+  email            String    @unique @db.VarChar(191)
+  passwordHash     String    @db.VarChar(255)
+  /// Name the survivor wants to be called; also used (only if allowed) in alerts.
+  displayName      String    @db.VarChar(80)
+  phoneEnc         String?   @db.Text
+  phoneHash        String?   @unique @db.Char(64)
+  preferredLanguage String   @default("en") @db.VarChar(5)
+  roleId           Int
+  role             Role      @relation(fields: [roleId], references: [id])
+  organizationId   String?   @db.Char(36)
+  organization     SupportOrganization? @relation("OrgStaff", fields: [organizationId], references: [id], onDelete: SetNull)
+  isActive         Boolean   @default(true)
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  sessions         Session[]
+  contacts         EmergencyContact[]
+  deviceSettings   DeviceSettings?
+  voiceSettings    VoiceTriggerSettings?
+  emergencies      EmergencyEvent[]
+  consents         ConsentRecord[]
+  reports          GBVReport[]
+  referrals        Referral[]
+  audio            AudioEvidence[]
+  auditLogs        AdminAuditLog[]
+
+  @@index([roleId])
+  @@index([organizationId])
+}
+
+/// Server-side session record so logout / expiry actually revokes the JWT.
+model Session {
+  id         String    @id @default(uuid()) @db.Char(36)
+  userId     String    @db.Char(36)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?   @db.VarChar(255)
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+enum ContactChannel {
+  SMS
+  PUSH
+  VOICE
+}
+
+model EmergencyContact {
+  id               String    @id @default(uuid()) @db.Char(36)
+  userId           String    @db.Char(36)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nameEnc          String    @db.Text
+  phoneEnc         String    @db.Text
+  relationship     String?   @db.VarChar(40)
+  /// JSON array of ContactChannel values
+  channels         Json
+  /// The contact may receive the survivor's location when the survivor opts in per event.
+  canReceiveLocation Boolean @default(false)
+  isActive         Boolean   @default(true)
+  verifiedAt       DateTime?
+  verificationCodeHash String? @db.Char(64)
+  verificationExpiresAt DateTime?
+  pushToken        String?   @db.VarChar(255)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  notificationAttempts NotificationAttempt[]
+
+  @@index([userId])
+}
+
+model DeviceSettings {
+  id                   String   @id @default(uuid()) @db.Char(36)
+  userId               String   @unique @db.Char(36)
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Ask before sharing location on each SOS (default) or never share.
+  locationSharingMode  String   @default("ASK") @db.VarChar(10) // ASK | ALWAYS | NEVER
+  rapidPressEnabled    Boolean  @default(true)
+  holdToActivateMs     Int      @default(2000)
+  cancelWindowSeconds  Int      @default(10)
+  audioRecordingAllowed Boolean @default(false)
+  shareNameInAlerts    Boolean  @default(true)
+  highContrast         Boolean  @default(false)
+  textScale            Int      @default(100)
+  reducedMotion        Boolean  @default(false)
+  readAloud            Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+}
+
+model VoiceTriggerSettings {
+  id               String   @id @default(uuid()) @db.Char(36)
+  userId           String   @unique @db.Char(36)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled          Boolean  @default(false)
+  phraseEnc        String?  @db.Text
+  language         String   @default("en-US") @db.VarChar(10)
+  microphoneGranted Boolean @default(false)
+  lastActivatedAt  DateTime?
+  updatedAt        DateTime @updatedAt
+}
+
+enum EmergencyStatus {
+  ACTIVATED
+  PROCESSING
+  NOTIFICATION_SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+  RESOLVED
+}
+
+enum EmergencyTrigger {
+  BUTTON
+  RAPID_PRESS
+  VOICE
+  SMS
+  USSD
+  SHORTCUT
+}
+
+model EmergencyEvent {
+  id               String           @id @default(uuid()) @db.Char(36)
+  userId           String           @db.Char(36)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status           EmergencyStatus  @default(ACTIVATED)
+  trigger          EmergencyTrigger
+  locationShared   Boolean          @default(false)
+  /// SHA-256 of the random share token; the raw token is only ever in the alert link.
+  shareTokenHash   String?          @unique @db.Char(64)
+  shareExpiresAt   DateTime?
+  isSimulated      Boolean          @default(false)
+  activatedAt      DateTime         @default(now())
+  cancelledAt      DateTime?
+  resolvedAt       DateTime?
+  updatedAt        DateTime         @updatedAt
+
+  locations        LocationUpdate[]
+  notifications    NotificationAttempt[]
+  audio            AudioEvidence[]
+
+  @@index([userId, activatedAt])
+  @@index([status])
+}
+
+model LocationUpdate {
+  id          String          @id @default(uuid()) @db.Char(36)
+  eventId     String          @db.Char(36)
+  event       EmergencyEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// Encrypted "lat,lng"
+  coordsEnc   String          @db.Text
+  accuracyM   Float?
+  source      String          @default("GPS") @db.VarChar(20) // GPS | NETWORK | MANUAL | NONE
+  capturedAt  DateTime
+  createdAt   DateTime        @default(now())
+
+  @@index([eventId, capturedAt])
+}
+
+model AudioEvidence {
+  id            String          @id @default(uuid()) @db.Char(36)
+  eventId       String          @db.Char(36)
+  event         EmergencyEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId        String          @db.Char(36)
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storageKey    String          @unique @db.VarChar(120)
+  mimeType      String          @db.VarChar(60)
+  sizeBytes     Int
+  durationSec   Int?
+  sha256        String          @db.Char(64)
+  retentionUntil DateTime
+  deletedAt     DateTime?
+  createdAt     DateTime        @default(now())
+
+  @@index([userId])
+  @@index([retentionUntil])
+}
+
+enum NotificationStatus {
+  QUEUED
+  ACCEPTED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model NotificationAttempt {
+  id             String             @id @default(uuid()) @db.Char(36)
+  eventId        String             @db.Char(36)
+  event          EmergencyEvent     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  contactId      String?            @db.Char(36)
+  contact        EmergencyContact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  channel        ContactChannel
+  purpose        String             @default("ALERT") @db.VarChar(20) // ALERT | CANCEL | RESOLVE
+  provider       String             @db.VarChar(40)
+  providerMessageId String?         @unique @db.VarChar(120)
+  status         NotificationStatus @default(QUEUED)
+  isSimulated    Boolean            @default(false)
+  errorMessage   String?            @db.VarChar(255)
+  queuedAt       DateTime           @default(now())
+  acceptedAt     DateTime?
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  failedAt       DateTime?
+
+  @@index([eventId])
+  @@index([status])
+}
+
+enum ConsentType {
+  TERMS_PRIVACY
+  LOCATION_SHARING
+  AUDIO_RECORDING
+  VOICE_ACTIVATION
+  REPORT_SUBMISSION
+  REFERRAL_SHARE
+}
+
+model ConsentRecord {
+  id          String      @id @default(uuid()) @db.Char(36)
+  userId      String      @db.Char(36)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        ConsentType
+  granted     Boolean
+  /// Which version of the consent text the user saw.
+  textVersion String      @db.VarChar(20)
+  /// Optional link to the object the consent applies to (referral id, report id, event id).
+  subjectId   String?     @db.Char(36)
+  details     Json?
+  createdAt   DateTime    @default(now())
+  revokedAt   DateTime?
+
+  @@index([userId, type])
+}
+
+enum ReportCategory {
+  DOMESTIC_VIOLENCE
+  SEXUAL_VIOLENCE
+  HARASSMENT
+  CHILD_ABUSE
+  TRAFFICKING
+  PSYCHOLOGICAL_ABUSE
+  ECONOMIC_ABUSE
+  OTHER
+}
+
+enum ReportStatus {
+  RECEIVED
+  UNDER_REVIEW
+  SUPPORT_OFFERED
+  CLOSED
+}
+
+model GBVReport {
+  id               String          @id @default(uuid()) @db.Char(36)
+  referenceCode    String          @unique @db.VarChar(20)
+  /// Hash of the access key given to anonymous reporters so they can check status.
+  accessKeyHash    String?         @db.Char(64)
+  /// NULL when the survivor chose to submit anonymously (not linked to the account).
+  userId           String?         @db.Char(36)
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  isAnonymous      Boolean         @default(false)
+  category         ReportCategory
+  descriptionEnc   String?         @db.Text
+  incidentPeriod   String?         @db.VarChar(30) // e.g. "last_week"; never exact if user prefers
+  region           String?         @db.VarChar(60)
+  wantsFollowUp    Boolean         @default(false)
+  status           ReportStatus    @default(RECEIVED)
+  consentVersion   String          @db.VarChar(20)
+  retentionUntil   DateTime
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  referrals        Referral[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([status])
+}
+
+enum ServiceCategory {
+  HEALTHCARE
+  LEGAL
+  COUNSELLING
+  SHELTER
+  CRISIS_CENTRE
+  SOCIAL_SUPPORT
+  EMERGENCY
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+model SupportOrganization {
+  id               String             @id @default(uuid()) @db.Char(36)
+  name             String             @db.VarChar(160)
+  category         ServiceCategory
+  description      String             @db.Text
+  region           String             @db.VarChar(60)
+  city             String             @db.VarChar(60)
+  address          String?            @db.VarChar(255)
+  phone            String?            @db.VarChar(40)
+  email            String?            @db.VarChar(120)
+  website          String?            @db.VarChar(200)
+  operatingHours   String             @db.VarChar(120)
+  languages        Json
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  /// TRUE for fictional demo records. These must never be displayed as genuinely verified.
+  isDemo           Boolean            @default(false)
+  acceptsReferrals Boolean            @default(true)
+  verifiedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  staff            User[]             @relation("OrgStaff")
+  referrals        Referral[]
+
+  @@index([category])
+  @@index([region])
+  @@index([verificationStatus])
+}
+
+enum ReferralStatus {
+  SUBMITTED
+  PENDING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  DECLINED
+  WITHDRAWN
+}
+
+model Referral {
+  id                 String              @id @default(uuid()) @db.Char(36)
+  userId             String              @db.Char(36)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId     String              @db.Char(36)
+  organization       SupportOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  serviceCategory    ServiceCategory
+  status             ReferralStatus      @default(SUBMITTED)
+  /// What the survivor explicitly agreed to share, frozen at submission time.
+  shareDisplayName   Boolean             @default(false)
+  sharePhone         Boolean             @default(false)
+  sharedNameEnc      String?             @db.Text
+  sharedPhoneEnc     String?             @db.Text
+  messageEnc         String?             @db.Text
+  preferredContact   String              @default("PLATFORM") @db.VarChar(20) // PLATFORM | PHONE
+  /// A report is attached ONLY when the survivor ticks the box; never automatically.
+  reportId           String?             @db.Char(36)
+  report             GBVReport?          @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  consentId          String              @db.Char(36)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  updates            ReferralUpdate[]
+
+  @@index([userId])
+  @@index([organizationId, status])
+}
+
+model ReferralUpdate {
+  id          String          @id @default(uuid()) @db.Char(36)
+  referralId  String          @db.Char(36)
+  referral    Referral        @relation(fields: [referralId], references: [id], onDelete: Cascade)
+  status      ReferralStatus
+  /// Note visible to the survivor (organisations are told this).
+  noteEnc     String?         @db.Text
+  actorRole   RoleName
+  createdAt   DateTime        @default(now())
+
+  @@index([referralId])
+}
+
+model AdminAuditLog {
+  id          String    @id @default(uuid()) @db.Char(36)
+  actorId     String?   @db.Char(36)
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action      String    @db.VarChar(80)
+  targetType  String    @db.VarChar(40)
+  targetId    String?   @db.VarChar(64)
+  reason      String?   @db.VarChar(255)
+  ipHash      String?   @db.Char(64)
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+}

@@ -1,0 +1,171 @@
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/noto-sans-ethiopic/400.css';
+@import '@fontsource/noto-sans-ethiopic/600.css';
+@import '@fontsource/noto-sans-ethiopic/700.css';
+@import 'tailwindcss';
+
+/*
+ * SafeHer design tokens — "Sanctuary"
+ * juniper  : calm, trust, protection (primary)
+ * saffron  : warmth, hope (accent, used sparingly)
+ * ember    : SOS only — urgent but not neon
+ * linen    : warm, non-clinical surfaces
+ */
+@theme {
+  --font-display: 'Fraunces Variable', 'Noto Sans Ethiopic', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Ethiopic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-ink: #17262a;
+  --color-ink-soft: #4a5a5c;
+  --color-ink-faint: #6f7d7e;
+
+  --color-linen: #faf7f2;
+  --color-sand: #f3ede3;
+  --color-line: #e5ded2;
+  --color-card: #ffffff;
+
+  --color-juniper-50: #eef6f3;
+  --color-juniper-100: #d7ebe4;
+  --color-juniper-200: #b0d6c9;
+  --color-juniper-300: #7fb9a7;
+  --color-juniper-500: #2f7f6c;
+  --color-juniper-600: #236957;
+  --color-juniper-700: #1b5446;
+  --color-juniper-800: #143f35;
+  --color-juniper-900: #0e2d26;
+
+  --color-saffron-50: #fdf5e8;
+  --color-saffron-100: #f9e6c4;
+  --color-saffron-400: #e3a64a;
+  --color-saffron-500: #d38b26;
+  --color-saffron-700: #8f5a12;
+
+  --color-ember-50: #fcefec;
+  --color-ember-100: #f8d9d2;
+  --color-ember-500: #c4402e;
+  --color-ember-600: #b13524;
+  --color-ember-700: #8f2a1c;
+
+  --color-ok: #2c7a55;
+  --color-ok-bg: #e6f3ec;
+  --color-warn: #93620f;
+  --color-warn-bg: #fbf0d9;
+  --color-info: #2b5f8a;
+  --color-info-bg: #e7f0f8;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+  --shadow-soft: 0 1px 2px rgb(23 38 42 / 0.04), 0 4px 16px -4px rgb(23 38 42 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(23 38 42 / 0.05), 0 12px 32px -8px rgb(23 38 42 / 0.16);
+}
+
+@layer base {
+  html {
+    font-size: calc(100% * var(--text-scale, 1));
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-linen text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* Ethiopic script needs extra line height to stay legible */
+  :lang(am) body,
+  :lang(ti) body {
+    line-height: 1.75;
+  }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+    font-optical-sizing: auto;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-saffron-400);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--color-juniper-100);
+  }
+}
+
+/* High contrast mode */
+html.hc {
+  --color-ink: #000000;
+  --color-ink-soft: #111111;
+  --color-ink-faint: #222222;
+  --color-linen: #ffffff;
+  --color-sand: #ffffff;
+  --color-line: #000000;
+  --color-juniper-600: #0b3d31;
+  --color-juniper-700: #082d24;
+  --color-juniper-50: #ffffff;
+  --color-juniper-100: #e8f5f0;
+  --color-ember-600: #8a1c0f;
+}
+html.hc .card,
+html.hc input,
+html.hc select,
+html.hc textarea {
+  border-width: 2px !important;
+  border-color: #000 !important;
+}
+
+/* Reduced motion (user setting or OS preference) */
+html.rm *,
+html.rm *::before,
+html.rm *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-card border border-line rounded-2xl min-w-0;
+    box-shadow: var(--shadow-soft);
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-juniper-600;
+  }
+  .tibeb {
+    /* Restrained geometric band inspired by Ethiopian tibeb weaving */
+    height: 10px;
+    background-image:
+      linear-gradient(135deg, transparent 37%, var(--color-saffron-400) 37%, var(--color-saffron-400) 63%, transparent 63%),
+      linear-gradient(45deg, transparent 37%, var(--color-juniper-500) 37%, var(--color-juniper-500) 63%, transparent 63%);
+    background-size: 14px 10px;
+    background-position: 0 0, 7px 0;
+    opacity: 0.55;
+  }
+}
+
+@keyframes sos-ring {
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.sos-ring {
+  animation: sos-ring 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-up {
+  animation: fade-up 0.35s ease-out both;
+}

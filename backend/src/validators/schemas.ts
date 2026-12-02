@@ -1,0 +1,198 @@
+import { z } from 'zod';
+
+const lang = z.enum(['en', 'am', 'om', 'ti']);
+const uuid = z.string().uuid();
+const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+
+export const idParam = z.object({ id: uuid });
+
+// ---------- Auth ----------
+export const password = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .max(128)
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'Use letters and at least one number');
+
+export const registerSchema = z.object({
+  email: z.string().trim().email().max(191),
+  password,
+  displayName: trimmed(1, 80),
+  phone: z.string().trim().max(20).optional().or(z.literal('').transform(() => undefined)),
+  preferredLanguage: lang.default('en'),
+  acceptTerms: z.literal(true, { message: 'Please accept the privacy terms to continue' }),
+});
+
+export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) });
+
+export const profileSchema = z.object({
+  displayName: trimmed(1, 80).optional(),
+  preferredLanguage: lang.optional(),
+  phone: z.string().trim().max(20).nullable().optional(),
+});
+
+export const changePasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
+export const deleteAccountSchema = z.object({ password: z.string().min(1), confirm: z.literal('DELETE') });
+
+// ---------- Contacts ----------
+const channel = z.enum(['SMS', 'PUSH', 'VOICE']);
+export const contactSchema = z.object({
+  name: trimmed(1, 60),
+  phone: trimmed(7, 20),
+  relationship: optionalText(40),
+  channels: z.array(channel).min(1).max(3).transform((a) => [...new Set(a)]),
+  canReceiveLocation: z.boolean().default(false),
+  isActive: z.boolean().optional(),
+});
+export const contactUpdateSchema = contactSchema.partial();
+export const verifyCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+
+// ---------- Emergency ----------
+export const locationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracyM: z.number().min(0).max(100000).optional(),
+  source: z.enum(['GPS', 'NETWORK', 'MANUAL']).optional(),
+  capturedAt: z.string().datetime().optional(),
+});
+export const activateSchema = z.object({
+  trigger: z.enum(['BUTTON', 'RAPID_PRESS', 'VOICE', 'SHORTCUT']).default('BUTTON'),
+  shareLocation: z.boolean().default(false),
+  location: locationSchema.optional(),
+});
+
+// ---------- Settings ----------
+export const deviceSettingsSchema = z.object({
+  locationSharingMode: z.enum(['ASK', 'ALWAYS', 'NEVER']).optional(),
+  rapidPressEnabled: z.boolean().optional(),
+  holdToActivateMs: z.number().int().min(1000).max(5000).optional(),
+  cancelWindowSeconds: z.number().int().min(0).max(60).optional(),
+  audioRecordingAllowed: z.boolean().optional(),
+  shareNameInAlerts: z.boolean().optional(),
+  highContrast: z.boolean().optional(),
+  textScale: z.number().int().min(90).max(150).optional(),
+  reducedMotion: z.boolean().optional(),
+  readAloud: z.boolean().optional(),
+});
+export const voiceSettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  phrase: z
+    .string()
+    .trim()
+    .max(60)
+    .refine((v) => v === '' || v.split(/\s+/).length >= 2, 'Use at least two words so it is not triggered by accident')
+    .optional(),
+  language: z.enum(['en-US', 'am-ET', 'om-ET', 'ti-ET']).optional(),
+  microphoneGranted: z.boolean().optional(),
+});
+
+// ---------- Reports ----------
+export const reportCategory = z.enum([
+  'DOMESTIC_VIOLENCE', 'SEXUAL_VIOLENCE', 'HARASSMENT', 'CHILD_ABUSE', 'TRAFFICKING', 'PSYCHOLOGICAL_ABUSE', 'ECONOMIC_ABUSE', 'OTHER',
+]);
+export const reportSchema = z.object({
+  category: reportCategory,
+  description: optionalText(5000),
+  incidentPeriod: z.enum(['today', 'this_week', 'this_month', 'earlier', 'ongoing', 'prefer_not']).optional(),
+  region: optionalText(60),
+  anonymous: z.boolean().default(false),
+  wantsFollowUp: z.boolean().default(false),
+  consent: z.literal(true, { message: 'Please review and confirm the consent information' }),
+});
+export const anonymousLookupSchema = z.object({ referenceCode: trimmed(6, 20), accessKey: trimmed(8, 40) });
+
+// ---------- Organisations ----------
+export const serviceCategory = z.enum(['HEALTHCARE', 'LEGAL', 'COUNSELLING', 'SHELTER', 'CRISIS_CENTRE', 'SOCIAL_SUPPORT', 'EMERGENCY']);
+export const orgQuerySchema = z.object({
+  q: optionalText(80),
+  category: serviceCategory.optional(),
+  region: optionalText(60),
+});
+export const orgProfileSchema = z.object({
+  description: trimmed(10, 2000).optional(),
+  address: z.string().trim().max(255).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  email: z.string().trim().email().max(120).nullable().optional().or(z.literal('').transform(() => null)),
+  website: z.string().trim().url().max(200).nullable().optional().or(z.literal('').transform(() => null)),
+  operatingHours: trimmed(2, 120).optional(),
+  languages: z.array(lang).min(1).optional(),
+  acceptsReferrals: z.boolean().optional(),
+});
+export const orgCreateSchema = z.object({
+  name: trimmed(2, 160),
+  category: serviceCategory,
+  description: trimmed(10, 2000),
+  region: trimmed(2, 60),
+  city: trimmed(2, 60),
+  address: optionalText(255),
+  phone: optionalText(40),
+  email: z.string().trim().email().optional().or(z.literal('').transform(() => undefined)),
+  website: z.string().trim().url().optional().or(z.literal('').transform(() => undefined)),
+  operatingHours: trimmed(2, 120),
+  languages: z.array(lang).min(1),
+  isDemo: z.boolean().default(false),
+});
+export const verificationSchema = z.object({
+  status: z.enum(['UNVERIFIED', 'PENDING', 'VERIFIED', 'SUSPENDED']),
+  reason: optionalText(255),
+});
+
+// ---------- Referrals ----------
+export const referralBase = z.object({
+  organizationId: uuid,
+  message: optionalText(1000),
+  shareDisplayName: z.boolean().default(false),
+  sharePhone: z.boolean().default(false),
+  preferredContact: z.enum(['PLATFORM', 'PHONE']).default('PLATFORM'),
+  reportId: uuid.optional(),
+});
+export const referralSchema = referralBase.extend({
+  consent: z.literal(true, { message: 'Please confirm you agree to share this information' }),
+});
+export const referralStatusSchema = z.object({
+  status: z.enum(['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED', 'DECLINED']),
+  note: optionalText(1000),
+});
+
+// ---------- Assistant ----------
+export const chatSchema = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: trimmed(1, 2000) }))
+    .min(1)
+    .max(20)
+    .refine((m) => m[m.length - 1].role === 'user', 'Last message must be from the user'),
+  language: lang.default('en'),
+});
+
+// ---------- Admin ----------
+export const reasonSchema = z.object({ reason: trimmed(5, 255) });
+export const userActiveSchema = z.object({ isActive: z.boolean(), reason: trimmed(5, 255) });
+export const staffUserSchema = z.object({
+  email: z.string().trim().email(),
+  displayName: trimmed(1, 80),
+  password,
+  role: z.enum(['ORG_STAFF', 'ADMIN']),
+  organizationId: uuid.optional(),
+});
+export const reportStatusSchema = z.object({ status: z.enum(['RECEIVED', 'UNDER_REVIEW', 'SUPPORT_OFFERED', 'CLOSED']) });
+export const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  action: optionalText(80),
+});
+
+// ---------- Gateways ----------
+export const ussdSchema = z.object({
+  sessionId: z.string().max(100).optional(),
+  serviceCode: z.string().max(30).optional(),
+  phoneNumber: trimmed(7, 20),
+  text: z.string().max(200).default(''),
+});
+export const smsInboundSchema = z.object({ from: trimmed(7, 20), text: z.string().max(480) });
+export const smsDeliverySchema = z.object({
+  id: z.string().max(120),
+  status: z.string().max(40),
+  failureReason: z.string().max(200).optional(),
+});
+export const simulatorUssdSchema = z.object({ text: z.string().max(200).default('') });
+export const simulatorSmsSchema = z.object({ text: z.string().max(480) });

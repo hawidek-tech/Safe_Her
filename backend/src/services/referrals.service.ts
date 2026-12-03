@@ -87,6 +87,7 @@ export async function createReferral(userId: string, input: ReferralInput) {
     await tx.consentRecord.update({ where: { id: consent.id }, data: { subjectId: r.id } });
     return r;
   });
+  await audit({ actorId: null, action: 'referral.create', targetType: 'referral', targetId: referral.id, metadata: { organizationId: org.id } });
   emitToOrg(org.id, 'referral:new', { id: referral.id });
   emitToAdmins('referral:new', { id: referral.id });
   return getMyReferral(userId, referral.id);
@@ -149,6 +150,7 @@ export async function withdraw(userId: string, id: string) {
     },
   });
   await recordConsent(userId, 'REFERRAL_SHARE', false, { subjectId: id });
+  await audit({ actorId: null, action: 'referral.withdraw', targetType: 'referral', targetId: id });
   emitToOrg(r.organizationId, 'referral:update', { id, status: 'WITHDRAWN' });
   return getMyReferral(userId, id);
 }
@@ -230,13 +232,17 @@ export async function orgUpdateStatus(orgId: string, actorId: string, actorRole:
 }
 
 /** Admin oversight: workflow metadata only, never shared personal details. */
-export async function adminListReferrals() {
-  const rows = await prisma.referral.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: 300,
-    include: { organization: { select: { name: true, isDemo: true } } },
-  });
-  return rows.map((r) => ({
+export async function adminListReferrals(params: { page: number; pageSize: number }) {
+  const [rows, total] = await Promise.all([
+    prisma.referral.findMany({
+      orderBy: { createdAt: 'desc' },
+      skip: (params.page - 1) * params.pageSize,
+      take: params.pageSize,
+      include: { organization: { select: { name: true, isDemo: true } } },
+    }),
+    prisma.referral.count(),
+  ]);
+  return { total, items: rows.map((r) => ({
     id: r.id,
     caseCode: `RF-${r.id.slice(0, 8).toUpperCase()}`,
     status: r.status,
@@ -246,5 +252,5 @@ export async function adminListReferrals() {
     hasReportAttached: !!r.reportId,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
-  }));
+  })) };
 }

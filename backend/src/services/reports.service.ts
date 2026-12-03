@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { ReportCategory, ReportStatus } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { env } from '../config/env.js';
@@ -16,6 +17,9 @@ export interface ReportInput {
   consent: true;
 }
 
+const MAX_LOOKUP_FAILURES = 5;
+const LOOKUP_LOCK_MINUTES = 15;
+
 async function uniqueReference(): Promise<string> {
   for (let i = 0; i < 5; i++) {
     const code = `SH-${friendlyCode(4)}-${friendlyCode(4)}`;
@@ -24,43 +28,71 @@ async function uniqueReference(): Promise<string> {
   throw new Error('Could not allocate reference code');
 }
 
+async function uniqueNumericRef(): Promise<string> {
+  for (let i = 0; i < 8; i++) {
+    const code = String(crypto.randomInt(10_000_000, 99_999_999));
+    if (!(await prisma.gBVReport.findUnique({ where: { numericRef: code } }))) return code;
+  }
+  throw new Error('Could not allocate numeric reference');
+}
+
 /**
- * Creates a confidential report. Reports are NEVER shared automatically: not with
- * organisations, not with authorities. Anonymous reports are not linked to the account;
- * the survivor receives an access key (shown once) to check status later.
+ * Creates a confidential report. Reports are NEVER shared automatically: not with organisations,
+ * not with authorities.
+ * Anonymous reports: not linked to any account, and NO per-user consent row is written (a row
+ * with the same timestamp would allow re-linking). The consent version is stored on the report.
  */
-export async function createReport(userId: string, input: ReportInput) {
+export async function createReport(userId: string | null, input: ReportInput, channel: 'WEB' | 'PUBLIC_WEB' = 'WEB') {
+  const anonymous = input.anonymous || !userId;
   const referenceCode = await uniqueReference();
-  const accessKey = input.anonymous ? randomToken(12) : null;
+  const accessKey = anonymous ? randomToken(12) : null;
   const report = await prisma.$transaction(async (tx) => {
     const r = await tx.gBVReport.create({
       data: {
         referenceCode,
         accessKeyHash: accessKey ? sha256(accessKey) : null,
-        userId: input.anonymous ? null : userId,
-        isAnonymous: input.anonymous,
+        userId: anonymous ? null : userId,
+        isAnonymous: anonymous,
+        channel,
         category: input.category,
         descriptionEnc: encryptOpt(input.description?.trim() || null),
         incidentPeriod: input.incidentPeriod || null,
         region: input.region || null,
-        wantsFollowUp: input.anonymous ? false : input.wantsFollowUp,
+        wantsFollowUp: anonymous ? false : input.wantsFollowUp,
         consentVersion: CONSENT_VERSIONS.REPORT_SUBMISSION,
         retentionUntil: new Date(Date.now() + env.REPORT_RETENTION_DAYS * 86400_000),
       },
     });
-    // Consent is recorded against the user, but for anonymous reports without subjectId,
-    // so the consent log cannot be used to link the user to the anonymous report.
-    await recordConsent(userId, 'REPORT_SUBMISSION', true, { tx, subjectId: input.anonymous ? undefined : r.id });
+    if (!anonymous && userId) await recordConsent(userId, 'REPORT_SUBMISSION', true, { tx, subjectId: r.id });
     return r;
   });
   return {
-    id: input.anonymous ? null : report.id,
+    id: anonymous ? null : report.id,
     referenceCode: report.referenceCode,
-    accessKey, // shown once; we only keep its hash
+    accessKey, // shown once; only its hash is stored
     status: report.status,
     isAnonymous: report.isAnonymous,
     createdAt: report.createdAt,
   };
+}
+
+/** Keypad-phone report (USSD/SMS): anonymous, category only, numeric reference + 6-digit PIN. */
+export async function createKeypadReport(category: ReportCategory, channel: 'USSD' | 'SMS') {
+  const pin = String(crypto.randomInt(100_000, 999_999));
+  const numericRef = await uniqueNumericRef();
+  await prisma.gBVReport.create({
+    data: {
+      referenceCode: await uniqueReference(),
+      numericRef,
+      accessKeyHash: sha256(pin),
+      isAnonymous: true,
+      channel,
+      category,
+      consentVersion: CONSENT_VERSIONS.REPORT_SUBMISSION,
+      retentionUntil: new Date(Date.now() + env.REPORT_RETENTION_DAYS * 86400_000),
+    },
+  });
+  return { numericRef, pin };
 }
 
 const ownerView = (r: Awaited<ReturnType<typeof prisma.gBVReport.findFirstOrThrow>>) => ({
@@ -88,13 +120,38 @@ export async function getMyReport(userId: string, id: string) {
   return ownerView(r);
 }
 
-/** Status check for anonymous reports: reference code + access key. Returns status only. */
-export async function lookupAnonymous(referenceCode: string, accessKey: string) {
-  const r = await prisma.gBVReport.findUnique({ where: { referenceCode: referenceCode.trim().toUpperCase() } });
-  if (!r || !r.accessKeyHash || r.accessKeyHash !== sha256(accessKey.trim())) {
-    throw ApiError.notFound('No report matches that reference code and key');
+/**
+ * Status check for anonymous reports: reference (web code or numeric keypad ref) + key/PIN.
+ * Returns status only. Repeated failures lock the report's lookup for 15 minutes.
+ */
+export async function lookupAnonymous(reference: string, accessKey: string) {
+  const ref = reference.trim().toUpperCase();
+  const r = await prisma.gBVReport.findFirst({ where: /^\d{8}$/.test(ref) ? { numericRef: ref } : { referenceCode: ref } });
+  const notFound = ApiError.notFound('No report matches that reference and key');
+  if (!r || !r.accessKeyHash) throw notFound;
+  if (r.lookupLockedUntil && r.lookupLockedUntil > new Date()) {
+    throw new ApiError(429, 'LOCKED', 'Too many attempts. Please try again later.');
   }
-  return { referenceCode: r.referenceCode, category: r.category, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt };
+  if (r.accessKeyHash !== sha256(accessKey.trim())) {
+    const failures = r.failedLookups + 1;
+    await prisma.gBVReport.update({
+      where: { id: r.id },
+      data:
+        failures >= MAX_LOOKUP_FAILURES
+          ? { failedLookups: 0, lookupLockedUntil: new Date(Date.now() + LOOKUP_LOCK_MINUTES * 60_000) }
+          : { failedLookups: failures },
+    });
+    throw notFound;
+  }
+  if (r.failedLookups) await prisma.gBVReport.update({ where: { id: r.id }, data: { failedLookups: 0 } });
+  return { referenceCode: r.numericRef ?? r.referenceCode, category: r.category, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt };
+}
+
+/** Withdraw (delete) an anonymous report using its credentials. */
+export async function withdrawAnonymous(reference: string, accessKey: string) {
+  await lookupAnonymous(reference, accessKey);
+  const ref = reference.trim().toUpperCase();
+  await prisma.gBVReport.deleteMany({ where: /^\d{8}$/.test(ref) ? { numericRef: ref } : { referenceCode: ref } });
 }
 
 export async function deleteMyReport(userId: string, id: string) {
@@ -106,23 +163,27 @@ export async function deleteMyReport(userId: string, id: string) {
 // ---------- Admin (permission-gated + audited) ----------
 
 /** Metadata only – no descriptions, no identities. */
-export async function adminListReports(params: { status?: ReportStatus; category?: ReportCategory }) {
-  const rows = await prisma.gBVReport.findMany({
-    where: { status: params.status, category: params.category },
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-  });
-  return rows.map((r) => ({
-    id: r.id,
-    referenceCode: r.referenceCode,
-    category: r.category,
-    status: r.status,
-    isAnonymous: r.isAnonymous,
-    region: r.region,
-    hasDescription: !!r.descriptionEnc,
-    wantsFollowUp: r.wantsFollowUp,
-    createdAt: r.createdAt,
-  }));
+export async function adminListReports(params: { status?: ReportStatus; category?: ReportCategory; page: number; pageSize: number }) {
+  const where = { status: params.status, category: params.category };
+  const [rows, total] = await Promise.all([
+    prisma.gBVReport.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (params.page - 1) * params.pageSize, take: params.pageSize }),
+    prisma.gBVReport.count({ where }),
+  ]);
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      referenceCode: r.referenceCode,
+      category: r.category,
+      status: r.status,
+      isAnonymous: r.isAnonymous,
+      channel: r.channel,
+      region: r.region,
+      hasDescription: !!r.descriptionEnc,
+      wantsFollowUp: r.wantsFollowUp,
+      createdAt: r.createdAt,
+    })),
+    total,
+  };
 }
 
 /** Viewing report content requires the sensitive permission AND a stated reason; both are audited. */

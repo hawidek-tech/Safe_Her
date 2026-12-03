@@ -39,8 +39,8 @@ export const adminOrgs = async (_req: Request, res: Response) => ok(res, await o
 export const adminCreateOrg = async (req: Request, res: Response) => ok(res, await orgs.adminCreateOrganization(req.user!.id, req.body), 201);
 export const adminVerifyOrg = async (req: Request, res: Response) =>
   ok(res, await orgs.adminSetVerification(req.user!.id, pid(req), req.body.status, req.body.reason));
-export const adminReferrals = async (_req: Request, res: Response) => ok(res, await referrals.adminListReferrals());
-export const adminEmergencies = async (req: Request, res: Response) => ok(res, await admin.listEmergencies(req.query.status as string | undefined));
+export const adminReferrals = async (req: Request, res: Response) => ok(res, await referrals.adminListReferrals(req.query as never));
+export const adminEmergencies = async (req: Request, res: Response) => ok(res, await admin.listEmergencies(req.query as never));
 export const adminReports = async (req: Request, res: Response) => ok(res, await reports.adminListReports(req.query as never));
 export const adminViewReport = async (req: Request, res: Response) =>
   ok(res, await reports.adminViewReport(req.user!.id, pid(req), req.body.reason, req.ip));

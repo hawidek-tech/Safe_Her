@@ -9,6 +9,7 @@ export const CONSENT_VERSIONS: Record<ConsentType, string> = {
   VOICE_ACTIVATION: '2026-12-v1',
   REPORT_SUBMISSION: '2026-12-v1',
   REFERRAL_SHARE: '2026-12-v1',
+  RESPONDER_ASSIST: '2026-12-v1',
 };
 
 type Tx = Prisma.TransactionClient | typeof prisma;

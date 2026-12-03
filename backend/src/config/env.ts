@@ -8,6 +8,8 @@ const bool = z
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** demo = fictional data + simulators allowed + DEMO banner. production = simulators refused. Never switched automatically. */
+  APP_MODE: z.enum(['demo', 'production']).default('demo'),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
@@ -32,6 +34,16 @@ const schema = z.object({
   FCM_PROJECT_ID: z.string().optional(),
   FCM_ACCESS_TOKEN: z.string().optional(),
 
+  /** Comma-separated extra SMS emergency keywords (case-insensitive), e.g. "HELPME,DANGER". */
+  SMS_EMERGENCY_KEYWORDS: z.string().default(''),
+  IVR_PROVIDER: z.enum(['simulated']).default('simulated'),
+
+  // Responder network
+  RESPONDER_MAX_OFFERS: z.coerce.number().int().min(1).max(10).default(3),
+  RESPONDER_RADIUS_KM: z.coerce.number().min(1).max(200).default(15),
+  RESPONDER_OFFER_TTL_MIN: z.coerce.number().min(1).max(120).default(10),
+  RESPONDER_VERIFICATION_MONTHS: z.coerce.number().min(1).max(36).default(12),
+
   // AI assistant
   AI_PROVIDER: z.enum(['curated', 'anthropic']).default('curated'),
   ANTHROPIC_API_KEY: z.string().optional(),
@@ -54,5 +66,12 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+// Production mode never runs the feature-phone simulator, whatever the flag says.
+if (env.APP_MODE === 'production' && env.ENABLE_SIMULATOR) {
+  console.warn('[config] APP_MODE=production: ENABLE_SIMULATOR ignored (simulator disabled).');
+  env.ENABLE_SIMULATOR = false;
+}
+export const isDemo = env.APP_MODE === 'demo';
 export const isProd = env.NODE_ENV === 'production';
 export const isTest = env.NODE_ENV === 'test';

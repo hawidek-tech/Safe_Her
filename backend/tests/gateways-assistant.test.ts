@@ -16,10 +16,10 @@ describe('USSD & SMS gateways', () => {
     const ussd = (text: string) =>
       request(getApp()).post('/api/gateways/ussd').set('x-gateway-key', KEY()).type('form').send({ sessionId: 's1', phoneNumber: '+251911000001', text });
     expect((await ussd('')).text).toMatch(/^CON SafeHer\n1 English/);
-    expect((await ussd('1')).text).toContain('1 Alert my trusted contacts');
-    expect((await ussd('3')).text).toContain('የታመኑ'); // Amharic menu
-    expect((await ussd('1*2')).text).toContain('2 Safety planning');
-    expect((await ussd('1*2*1')).text).toMatch(/^END .*991/);
+    expect((await ussd('1')).text).toContain('1 Emergency help');
+    expect((await ussd('3')).text).toContain('አስቸኳይ እርዳታ'); // Amharic menu
+    expect((await ussd('1*6')).text).toContain('2 Safety planning');
+    expect((await ussd('1*6*1')).text).toMatch(/^END .*991/);
     expect((await ussd('1*3*2')).text).toContain('[DEMO]');
     expect((await ussd('1*1*2')).text).toMatch(/^END No alert was sent/);
     expect((await ussd('9')).text).toMatch(/^END/);
@@ -43,7 +43,7 @@ describe('USSD & SMS gateways', () => {
     const res = await request(getApp())
       .post('/api/gateways/ussd').set('x-gateway-key', KEY()).type('form')
       .send({ phoneNumber: '+251922000999', text: '1*1*1' });
-    expect(res.text).toMatch(/not registered/);
+    expect(res.text).toMatch(/no SafeHer contacts/);
   });
 
   it('SMS keywords: HELP alerts, SAFE resolves', async () => {
@@ -86,7 +86,7 @@ describe('USSD & SMS gateways', () => {
     const c = await newSurvivor();
     const res = await c.post('/api/simulator/ussd', { text: '1*1*1' });
     expect(res.body.data.simulated).toBe(true);
-    expect(res.body.data.response).toMatch(/not registered/);
+    expect(res.body.data.response).toMatch(/no SafeHer contacts/);
   });
 });
 
@@ -127,7 +127,7 @@ describe('admin analytics & audit', () => {
     expect(gambela.count).toBeNull();
     expect(a.body.data.alertsDaily).toHaveLength(14);
     const em = await admin.get('/api/admin/emergencies');
-    for (const e of em.body.data) expect(e.user).toMatch(/^U-[0-9A-F]{6}$/);
+    for (const e of em.body.data.items) expect(e.user).toMatch(/^U-[0-9A-F]{6}$/);
     const logs = await admin.get('/api/admin/audit-logs?page=1&pageSize=5');
     expect(logs.body.data.items.length).toBeGreaterThan(0);
   });

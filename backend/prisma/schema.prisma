@@ -21,6 +21,12 @@ enum RoleName {
   SURVIVOR
   ORG_STAFF
   ADMIN
+  /// Applied to become a responder; NOT trusted, no access to survivor data.
+  RESPONDER_APPLICANT
+  /// Approved, trained community volunteer.
+  VERIFIED_VOLUNTEER
+  /// Approved, trained professional support worker.
+  SUPPORT_WORKER
 }
 
 model Role {
@@ -53,6 +59,8 @@ model User {
   deletedAt        DateTime?
 
   sessions         Session[]
+  responderProfile ResponderProfile? @relation("ResponderUser")
+  safetyPlan       SafetyPlan?
   contacts         EmergencyContact[]
   deviceSettings   DeviceSettings?
   voiceSettings    VoiceTriggerSettings?
@@ -102,6 +110,7 @@ model EmergencyContact {
   verifiedAt       DateTime?
   verificationCodeHash String? @db.Char(64)
   verificationExpiresAt DateTime?
+  verificationAttempts Int    @default(0)
   pushToken        String?   @db.VarChar(255)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
@@ -126,6 +135,8 @@ model DeviceSettings {
   textScale            Int      @default(100)
   reducedMotion        Boolean  @default(false)
   readAloud            Boolean  @default(false)
+  /// Opt-in: offer alerts to nearby VERIFIED responders (separate consent).
+  responderAssistEnabled Boolean @default(false)
   updatedAt            DateTime @updatedAt
 }
 
@@ -158,6 +169,7 @@ enum EmergencyTrigger {
   SMS
   USSD
   SHORTCUT
+  IVR
 }
 
 model EmergencyEvent {
@@ -171,6 +183,8 @@ model EmergencyEvent {
   shareTokenHash   String?          @unique @db.Char(64)
   shareExpiresAt   DateTime?
   isSimulated      Boolean          @default(false)
+  /// Survivor opted in to verified-responder assistance for this alert.
+  responderAssist  Boolean          @default(false)
   activatedAt      DateTime         @default(now())
   cancelledAt      DateTime?
   resolvedAt       DateTime?
@@ -179,6 +193,7 @@ model EmergencyEvent {
   locations        LocationUpdate[]
   notifications    NotificationAttempt[]
   audio            AudioEvidence[]
+  assignments      ResponderAssignment[]
 
   @@index([userId, activatedAt])
   @@index([status])
@@ -189,9 +204,14 @@ model LocationUpdate {
   eventId     String          @db.Char(36)
   event       EmergencyEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
   /// Encrypted "lat,lng"
-  coordsEnc   String          @db.Text
+  /// Encrypted "lat,lng"; NULL when only a manually chosen area is known.
+  coordsEnc   String?         @db.Text
+  /// Encrypted free-text area chosen by the survivor (e.g. "Bole, near the market").
+  areaLabelEnc String?        @db.Text
   accuracyM   Float?
-  source      String          @default("GPS") @db.VarChar(20) // GPS | NETWORK | MANUAL | NONE
+  /// TRUE for anything that is not a device GPS fix (network, telecom, manual area).
+  isApproximate Boolean       @default(false)
+  source      String          @default("GPS") @db.VarChar(20) // GPS | NETWORK | MANUAL | TELECOM
   capturedAt  DateTime
   createdAt   DateTime        @default(now())
 
@@ -255,6 +275,7 @@ enum ConsentType {
   VOICE_ACTIVATION
   REPORT_SUBMISSION
   REFERRAL_SHARE
+  RESPONDER_ASSIST
 }
 
 model ConsentRecord {
@@ -297,6 +318,12 @@ model GBVReport {
   referenceCode    String          @unique @db.VarChar(20)
   /// Hash of the access key given to anonymous reporters so they can check status.
   accessKeyHash    String?         @db.Char(64)
+  /// 8-digit numeric reference for keypad phones (USSD/SMS reports). NULL for web reports.
+  numericRef       String?         @unique @db.VarChar(12)
+  /// Failed anonymous status lookups; the report is locked after repeated failures.
+  failedLookups    Int             @default(0)
+  lookupLockedUntil DateTime?
+  channel          String          @default("WEB") @db.VarChar(12) // WEB | PUBLIC_WEB | USSD | SMS
   /// NULL when the survivor chose to submit anonymously (not linked to the account).
   userId           String?         @db.Char(36)
   user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -327,6 +354,7 @@ enum ServiceCategory {
   CRISIS_CENTRE
   SOCIAL_SUPPORT
   EMERGENCY
+  GBV_ORGANIZATION
 }
 
 enum VerificationStatus {
@@ -344,6 +372,12 @@ model SupportOrganization {
   region           String             @db.VarChar(60)
   city             String             @db.VarChar(60)
   address          String?            @db.VarChar(255)
+  /// FALSE for shelters/safe houses whose address must not be published.
+  addressPublic    Boolean            @default(true)
+  latitude         Float?
+  longitude        Float?
+  accessibilityInfo String?           @db.VarChar(255)
+  hoursVerified    Boolean            @default(false)
   phone            String?            @db.VarChar(40)
   email            String?            @db.VarChar(120)
   website          String?            @db.VarChar(200)
@@ -359,8 +393,10 @@ model SupportOrganization {
 
   staff            User[]             @relation("OrgStaff")
   referrals        Referral[]
+  responders       ResponderProfile[]
 
   @@index([category])
+  @@index([city])
   @@index([region])
   @@index([verificationStatus])
 }
@@ -431,4 +467,131 @@ model AdminAuditLog {
   @@index([actorId])
   @@index([action])
   @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Verified responder network
+// ---------------------------------------------------------------------------
+
+enum ResponderStatus {
+  APPLIED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+  REVOKED
+}
+
+enum ResponderType {
+  VOLUNTEER
+  SUPPORT_WORKER
+}
+
+enum TrainingStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model ResponderProfile {
+  id                    String          @id @default(uuid()) @db.Char(36)
+  userId                String          @unique @db.Char(36)
+  user                  User            @relation("ResponderUser", fields: [userId], references: [id], onDelete: Cascade)
+  type                  ResponderType
+  status                ResponderStatus @default(APPLIED)
+  organizationId        String?         @db.Char(36)
+  organization          SupportOrganization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  /// Encrypted applicant statement / qualifications.
+  qualificationsEnc     String?         @db.Text
+  trainingStatus        TrainingStatus  @default(NOT_STARTED)
+  trainingCompletedAt   DateTime?
+  /// JSON array of service areas, e.g. ["Addis Ababa", "Adama"]
+  serviceAreas          Json
+  languages             Json
+  availabilityNotes     String?         @db.VarChar(255)
+  confidentialityAgreedAt DateTime
+  boundariesAgreedAt    DateTime
+  identityVerifiedAt    DateTime?
+  reviewedById          String?         @db.Char(36)
+  reviewedAt            DateTime?
+  decisionReason        String?         @db.VarChar(255)
+  verificationExpiresAt DateTime?
+  isAvailable           Boolean         @default(false)
+  availableUntil        DateTime?
+  /// Encrypted approximate base "lat,lng", only while available; cleared when going offline.
+  baseLocationEnc       String?         @db.Text
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  assignments           ResponderAssignment[]
+
+  @@index([status, isAvailable])
+}
+
+enum AssignmentStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EN_ROUTE
+  SUPPORTING
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+model ResponderAssignment {
+  id           String           @id @default(uuid()) @db.Char(36)
+  eventId      String           @db.Char(36)
+  event        EmergencyEvent   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  responderId  String           @db.Char(36)
+  responder    ResponderProfile @relation(fields: [responderId], references: [id], onDelete: Cascade)
+  status       AssignmentStatus @default(OFFERED)
+  /// Rounded distance shown in the offer (km), when a precise location was available.
+  distanceKm   Float?
+  isSimulated  Boolean          @default(false)
+  offeredAt    DateTime         @default(now())
+  respondedAt  DateTime?
+  closedAt     DateTime?
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([eventId, responderId])
+  @@index([responderId, status])
+  @@index([eventId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Safety planning & feature-phone callbacks
+// ---------------------------------------------------------------------------
+
+model SafetyPlan {
+  id         String   @id @default(uuid()) @db.Char(36)
+  userId     String   @unique @db.Char(36)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Encrypted JSON document (safe places, documents, code word, plan steps...)
+  contentEnc String   @db.Text
+  updatedAt  DateTime @updatedAt
+}
+
+enum CallbackStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model CallbackRequest {
+  id          String         @id @default(uuid()) @db.Char(36)
+  phoneEnc    String         @db.Text
+  phoneHash   String         @db.Char(64)
+  language    String         @db.VarChar(5)
+  topic       String         @db.VarChar(20) // EMERGENCY | SUPPORT | REPORT
+  channel     String         @db.VarChar(10) // USSD | SMS | IVR | WEB
+  status      CallbackStatus @default(PENDING)
+  isSimulated Boolean        @default(false)
+  handledById String?        @db.Char(36)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phoneHash])
 }

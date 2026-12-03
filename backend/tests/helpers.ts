@@ -31,6 +31,9 @@ export class Client {
   async patch(url: string, body?: object) {
     return this.refreshCsrf(await this.agent.patch(url).set('x-csrf-token', this.csrf).send(body ?? {}));
   }
+  async put(url: string, body?: object) {
+    return this.refreshCsrf(await this.agent.put(url).set('x-csrf-token', this.csrf).send(body ?? {}));
+  }
   async delete(url: string) {
     return this.refreshCsrf(await this.agent.delete(url).set('x-csrf-token', this.csrf));
   }

@@ -16,6 +16,7 @@ import * as auth from '../controllers/auth.controller.js';
 import * as sv from '../controllers/survivor.controller.js';
 import * as oa from '../controllers/org-admin.controller.js';
 import * as gw from '../controllers/gateway.controller.js';
+import * as ex from '../controllers/extended.controller.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.AUDIO_MAX_BYTES, files: 1 } });
 const id = validate(S.idParam, 'params');
@@ -25,6 +26,8 @@ export function buildRoutes() {
   const r = Router();
 
   r.get('/health', (_req, res) => res.json({ success: true, data: { status: 'ok' } }));
+  r.get('/system/status', h(ex.systemStatus));
+  const page = validate(S.paginationSchema, 'query');
 
   // ---------- Auth ----------
   r.get('/auth/csrf', h(auth.csrf));
@@ -77,6 +80,29 @@ export function buildRoutes() {
   // ---------- Organisations (public directory) ----------
   r.get('/organizations', validate(S.orgQuerySchema, 'query'), h(oa.listOrgs));
   r.get('/organizations/regions', h(oa.listRegions));
+  r.get('/organizations/facets', h(ex.facets));
+
+  // ---------- Public anonymous reporting (no account) ----------
+  r.post('/public/reports', authLimiter, validate(S.reportSchema), h(ex.publicReport));
+  r.post('/public/reports/lookup', authLimiter, validate(S.anonymousLookupSchema), h(ex.publicLookup));
+  r.post('/public/reports/withdraw', authLimiter, validate(S.anonymousLookupSchema), h(ex.publicWithdraw));
+
+  // ---------- Safety plan ----------
+  r.get('/safety-plan', ...survivor, h(ex.getPlan));
+  r.put('/safety-plan', ...survivor, validate(S.safetyPlanSchema), h(ex.savePlan));
+  r.delete('/safety-plan', ...survivor, h(ex.deletePlan));
+
+  // ---------- Verified responder network ----------
+  const responderAny = [requireAuth, requireRole('RESPONDER_APPLICANT', 'VERIFIED_VOLUNTEER', 'SUPPORT_WORKER')];
+  const responderVerified = [requireAuth, requireRole('VERIFIED_VOLUNTEER', 'SUPPORT_WORKER')];
+  r.post('/responders/apply', authLimiter, validate(S.responderApplySchema), h(ex.apply));
+  r.get('/responder/me', ...responderAny, h(ex.myResponder));
+  r.patch('/responder/me', ...responderAny, validate(S.responderUpdateSchema), h(ex.updateMyResponder));
+  r.post('/responder/availability', ...responderVerified, validate(S.availabilitySchema), h(ex.availability));
+  r.get('/responder/assignments', ...responderVerified, h(ex.assignments));
+  r.get('/responder/assignments/:id', ...responderVerified, id, h(ex.assignment));
+  r.post('/responder/assignments/:id/respond', ...responderVerified, id, validate(S.respondSchema), h(ex.respond));
+  r.patch('/responder/assignments/:id/status', ...responderVerified, id, validate(S.assignmentStatusSchema), h(ex.assignmentStatus));
   r.get('/organizations/:id', id, h(oa.getOrg));
 
   // ---------- Referrals (survivor) ----------
@@ -91,6 +117,7 @@ export function buildRoutes() {
   r.get('/org/profile', ...org, h(oa.myOrg));
   r.patch('/org/profile', ...org, validate(S.orgProfileSchema), h(oa.updateMyOrg));
   r.get('/org/referrals', ...org, h(oa.orgReferrals));
+  r.get('/org/staff', ...org, h(ex.orgStaff));
   r.get('/org/referrals/:id', ...org, id, h(oa.orgReferral));
   r.patch('/org/referrals/:id', ...org, id, validate(S.referralStatusSchema), h(oa.orgReferralStatus));
 
@@ -102,15 +129,22 @@ export function buildRoutes() {
   const adm = [requireAuth, requireRole('ADMIN'), requirePermission('admin:access')];
   r.get('/admin/overview', ...adm, h(oa.overview));
   r.get('/admin/analytics', ...adm, h(oa.analytics));
-  r.get('/admin/users', ...adm, requirePermission('users:manage'), h(oa.users));
+  r.get('/admin/users', ...adm, requirePermission('users:manage'), page, h(oa.users));
   r.post('/admin/users', ...adm, requirePermission('users:manage'), validate(S.staffUserSchema), h(oa.createStaff));
   r.patch('/admin/users/:id/active', ...adm, requirePermission('users:manage'), id, validate(S.userActiveSchema), h(oa.setUserActive));
   r.get('/admin/organizations', ...adm, h(oa.adminOrgs));
   r.post('/admin/organizations', ...adm, requirePermission('organizations:verify'), validate(S.orgCreateSchema), h(oa.adminCreateOrg));
   r.patch('/admin/organizations/:id/verification', ...adm, requirePermission('organizations:verify'), id, validate(S.verificationSchema), h(oa.adminVerifyOrg));
-  r.get('/admin/referrals', ...adm, h(oa.adminReferrals));
-  r.get('/admin/emergencies', ...adm, h(oa.adminEmergencies));
-  r.get('/admin/reports', ...adm, h(oa.adminReports));
+  r.get('/admin/referrals', ...adm, page, h(oa.adminReferrals));
+  r.get('/admin/emergencies', ...adm, page, h(oa.adminEmergencies));
+  r.get('/admin/reports', ...adm, page, h(oa.adminReports));
+  r.get('/admin/system-health', ...adm, h(ex.health));
+  r.get('/admin/responders', ...adm, requirePermission('responders:verify'), page, h(ex.adminResponders));
+  r.get('/admin/responders/:id', ...adm, requirePermission('responders:verify'), id, h(ex.adminResponder));
+  r.post('/admin/responders/:id/review', ...adm, requirePermission('responders:verify'), id, validate(S.responderReviewSchema), h(ex.adminReview));
+  r.get('/admin/callbacks', ...adm, requirePermission('callbacks:manage'), page, h(ex.callbacks));
+  r.post('/admin/callbacks/:id/reveal', ...adm, requirePermission('callbacks:manage'), id, h(ex.revealCallback));
+  r.patch('/admin/callbacks/:id', ...adm, requirePermission('callbacks:manage'), id, validate(S.callbackStatusSchema), h(ex.updateCallback));
   r.post('/admin/reports/:id/view', ...adm, requirePermission('reports:read_sensitive'), id, validate(S.reasonSchema), h(oa.adminViewReport));
   r.patch('/admin/reports/:id/status', ...adm, requirePermission('reports:update'), id, validate(S.reportStatusSchema), h(oa.adminReportStatus));
   r.get('/admin/audit-logs', ...adm, requirePermission('audit:read'), validate(S.paginationSchema, 'query'), h(oa.auditLogs));
@@ -119,6 +153,7 @@ export function buildRoutes() {
   r.post('/gateways/ussd', gatewayLimiter, requireGatewayKey, validate(S.ussdSchema), h(gw.ussd));
   r.post('/gateways/sms/inbound', gatewayLimiter, requireGatewayKey, validate(S.smsInboundSchema), h(gw.smsInbound));
   r.post('/gateways/sms/delivery', gatewayLimiter, requireGatewayKey, validate(S.smsDeliverySchema), h(gw.smsDelivery));
+  r.post('/gateways/ivr', gatewayLimiter, requireGatewayKey, validate(S.ivrSchema), h(ex.ivrGateway));
 
   // ---------- Feature-phone simulator (clearly labelled; disabled unless ENABLE_SIMULATOR=true) ----------
   const sim = [
@@ -128,6 +163,7 @@ export function buildRoutes() {
   r.get('/simulator', ...sim, (_req, res) => res.json({ success: true, data: { enabled: true } }));
   r.post('/simulator/ussd', gatewayLimiter, ...sim, validate(S.simulatorUssdSchema), h(gw.simulateUssd));
   r.post('/simulator/sms', gatewayLimiter, ...sim, validate(S.simulatorSmsSchema), h(gw.simulateSms));
+  r.post('/simulator/ivr', gatewayLimiter, ...sim, validate(S.simulatorIvrSchema), h(ex.ivrSimulator));
 
   return r;
 }

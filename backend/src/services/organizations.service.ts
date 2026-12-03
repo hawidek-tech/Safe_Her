@@ -7,6 +7,8 @@ export interface OrgFilters {
   q?: string;
   category?: ServiceCategory;
   region?: string;
+  city?: string;
+  language?: string;
   includeUnverified?: boolean;
 }
 
@@ -17,7 +19,14 @@ const publicView = (o: Awaited<ReturnType<typeof prisma.supportOrganization.find
   description: o.description,
   region: o.region,
   city: o.city,
-  address: o.address,
+  // Confidential sites (e.g. safe houses) never publish address or coordinates.
+  address: o.addressPublic ? o.address : null,
+  addressPublic: o.addressPublic,
+  latitude: o.addressPublic ? o.latitude : null,
+  longitude: o.addressPublic ? o.longitude : null,
+  accessibilityInfo: o.accessibilityInfo,
+  hoursVerified: o.hoursVerified,
+  lastVerifiedAt: o.verifiedAt,
   phone: o.phone,
   email: o.email,
   website: o.website,
@@ -37,6 +46,8 @@ export async function listOrganizations(f: OrgFilters) {
   const where: Prisma.SupportOrganizationWhereInput = {
     category: f.category,
     region: f.region ? { equals: f.region } : undefined,
+    city: f.city ? { equals: f.city } : undefined,
+    ...(f.language ? { languages: { array_contains: f.language } } : {}),
     AND: [
       // Real organisations appear only once VERIFIED. Demo records (never verifiable) appear flagged as demo.
       f.includeUnverified
@@ -47,6 +58,17 @@ export async function listOrganizations(f: OrgFilters) {
   };
   const rows = await prisma.supportOrganization.findMany({ where, orderBy: [{ isDemo: 'asc' }, { name: 'asc' }] });
   return rows.map(publicView);
+}
+
+export async function listFacets() {
+  const rows = await prisma.supportOrganization.findMany({
+    where: { OR: [{ verificationStatus: 'VERIFIED' }, { isDemo: true, verificationStatus: { not: 'SUSPENDED' } }] },
+    select: { region: true, city: true },
+  });
+  return {
+    regions: [...new Set(rows.map((r) => r.region))].sort(),
+    cities: [...new Set(rows.map((r) => r.city))].sort(),
+  };
 }
 
 export async function listRegions() {
@@ -68,6 +90,8 @@ export async function getOrganization(id: string) {
 export interface OrgProfileInput {
   description?: string;
   address?: string | null;
+  addressPublic?: boolean;
+  accessibilityInfo?: string | null;
   phone?: string | null;
   email?: string | null;
   website?: string | null;
@@ -81,6 +105,12 @@ export async function updateOwnProfile(orgId: string, actorId: string, data: Org
   const o = await prisma.supportOrganization.update({ where: { id: orgId }, data });
   await audit({ actorId, action: 'organization.profile_update', targetType: 'organization', targetId: orgId, metadata: Object.keys(data) });
   return publicView(o);
+}
+
+/** Staff of the caller's own organisation (names/emails only). Accounts are created by admins. */
+export async function listOwnStaff(orgId: string) {
+  const staff = await prisma.user.findMany({ where: { organizationId: orgId, deletedAt: null }, orderBy: { displayName: 'asc' } });
+  return staff.map((u) => ({ id: u.id, displayName: u.displayName, email: u.email, isActive: u.isActive, lastLoginAt: u.lastLoginAt }));
 }
 
 export async function getOwnProfile(orgId: string) {
@@ -109,6 +139,11 @@ export interface OrgCreateInput {
   operatingHours: string;
   languages: string[];
   isDemo: boolean;
+  addressPublic?: boolean;
+  latitude?: number;
+  longitude?: number;
+  accessibilityInfo?: string;
+  hoursVerified?: boolean;
 }
 
 export async function adminCreateOrganization(actorId: string, data: OrgCreateInput) {

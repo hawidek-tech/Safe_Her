@@ -50,7 +50,7 @@ describe('confidential reports', () => {
     const r = await a.post('/api/reports', { category: 'ECONOMIC_ABUSE', description: 'very private', consent: true });
     const admin = await as('admin');
     const list = await admin.get('/api/admin/reports');
-    const item = list.body.data.find((x: { id: string }) => x.id === r.body.data.id);
+    const item = list.body.data.items.find((x: { id: string }) => x.id === r.body.data.id);
     expect(item).toBeDefined();
     expect(item).not.toHaveProperty('description');
     expect(JSON.stringify(list.body)).not.toContain('very private');

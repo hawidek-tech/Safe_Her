@@ -28,6 +28,8 @@ export function initRealtime(server: HttpServer) {
     socket.join(`user:${user.id}`);
     if (user.role === 'ORG_STAFF' && user.organizationId) socket.join(`org:${user.organizationId}`);
     if (user.role === 'ADMIN') socket.join('admins');
+    if (user.role === 'VERIFIED_VOLUNTEER' || user.role === 'SUPPORT_WORKER') socket.join(`responder:${user.id}`);
+    socket.join(`session:${(user as { sessionId?: string }).sessionId}`);
   });
   return io;
 }
@@ -35,3 +37,12 @@ export function initRealtime(server: HttpServer) {
 export const emitToUser = (userId: string, event: string, payload: unknown) => io?.to(`user:${userId}`).emit(event, payload);
 export const emitToOrg = (orgId: string, event: string, payload: unknown) => io?.to(`org:${orgId}`).emit(event, payload);
 export const emitToAdmins = (event: string, payload: unknown) => io?.to('admins').emit(event, payload);
+export const emitToResponderUser = (userId: string, event: string, payload: unknown) => io?.to(`responder:${userId}`).emit(event, payload);
+
+/** Closes realtime connections when a session is revoked (logout, deactivation, password change). */
+export function disconnectSession(sessionId: string) {
+  io?.in(`session:${sessionId}`).disconnectSockets(true);
+}
+export function disconnectUser(userId: string) {
+  io?.in(`user:${userId}`).disconnectSockets(true);
+}

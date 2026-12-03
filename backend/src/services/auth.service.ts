@@ -7,6 +7,7 @@ import { signSessionToken } from '../middleware/auth.js';
 import { recordConsent } from './consent.service.js';
 import { audit } from './audit.service.js';
 import { deleteAllAudioFiles } from './audio.service.js';
+import { disconnectSession, disconnectUser } from '../realtime/socket.js';
 
 const BCRYPT_ROUNDS = 12;
 // Pre-computed hash used to equalise timing when the email does not exist.
@@ -84,6 +85,7 @@ export async function login(emailRaw: string, password: string, userAgent?: stri
 
 export async function logout(sessionId: string) {
   await prisma.session.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date() } });
+  disconnectSession(sessionId);
 }
 
 export async function getProfile(userId: string) {
@@ -135,6 +137,7 @@ export async function changePassword(userId: string, current: string, next: stri
     where: { userId, revokedAt: null, NOT: { id: keepSessionId } },
     data: { revokedAt: new Date() },
   });
+  disconnectUser(userId); // the current device reconnects with its still-valid session
 }
 
 /**
@@ -147,5 +150,6 @@ export async function deleteAccount(userId: string, password: string) {
   if (!(await bcrypt.compare(password, u.passwordHash))) throw ApiError.badRequest('Password is incorrect');
   await deleteAllAudioFiles(userId);
   await prisma.user.delete({ where: { id: userId } });
+  disconnectUser(userId);
   await audit({ actorId: null, action: 'user.self_delete', targetType: 'user', targetId: null });
 }

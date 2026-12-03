@@ -20,6 +20,7 @@ export async function getSettings(userId: string) {
       textScale: device.textScale,
       reducedMotion: device.reducedMotion,
       readAloud: device.readAloud,
+      responderAssistEnabled: device.responderAssistEnabled,
     },
     voice: {
       enabled: voice.enabled,
@@ -39,6 +40,9 @@ export async function updateDeviceSettings(userId: string, data: DeviceSettingsI
   await prisma.deviceSettings.update({ where: { userId }, data });
   if (data.audioRecordingAllowed !== undefined && data.audioRecordingAllowed !== before.audioRecordingAllowed) {
     await recordConsent(userId, 'AUDIO_RECORDING', data.audioRecordingAllowed);
+  }
+  if (data.responderAssistEnabled !== undefined && data.responderAssistEnabled !== before.responderAssistEnabled) {
+    await recordConsent(userId, 'RESPONDER_ASSIST', data.responderAssistEnabled);
   }
   return getSettings(userId);
 }

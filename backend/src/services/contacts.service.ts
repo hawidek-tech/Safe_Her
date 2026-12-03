@@ -7,6 +7,7 @@ import { smsAdapter } from '../integrations/sms/index.js';
 import { isProd } from '../config/env.js';
 
 export const MAX_CONTACTS = 5;
+export const MAX_CODE_ATTEMPTS = 5;
 
 export interface ContactInput {
   name: string;
@@ -97,7 +98,7 @@ export async function startVerification(userId: string, id: string) {
   const code = crypto.randomInt(100000, 999999).toString();
   await prisma.emergencyContact.update({
     where: { id },
-    data: { verificationCodeHash: sha256(code), verificationExpiresAt: new Date(Date.now() + 15 * 60_000) },
+    data: { verificationCodeHash: sha256(code), verificationExpiresAt: new Date(Date.now() + 15 * 60_000), verificationAttempts: 0 },
   });
   const result = await smsAdapter.send(
     decrypt(c.phoneEnc),
@@ -113,13 +114,25 @@ export async function startVerification(userId: string, id: string) {
 
 export async function confirmVerification(userId: string, id: string, code: string) {
   const c = await owned(userId, id);
+  if (c.verificationAttempts >= MAX_CODE_ATTEMPTS) throw ApiError.badRequest('Too many wrong codes. Please send a new code.');
   if (!c.verificationCodeHash || !c.verificationExpiresAt || c.verificationExpiresAt < new Date()) {
     throw ApiError.badRequest('The code has expired. Please send a new one.');
   }
-  if (sha256(code) !== c.verificationCodeHash) throw ApiError.badRequest('That code is not correct');
+  if (c.verificationAttempts >= MAX_CODE_ATTEMPTS) {
+    throw ApiError.badRequest('Too many wrong codes. Please send a new code.');
+  }
+  if (sha256(code) !== c.verificationCodeHash) {
+    const attempts = c.verificationAttempts + 1;
+    // After the last allowed attempt the code is invalidated; a new one must be requested.
+    await prisma.emergencyContact.update({
+      where: { id },
+      data: attempts >= MAX_CODE_ATTEMPTS ? { verificationAttempts: attempts, verificationCodeHash: null } : { verificationAttempts: attempts },
+    });
+    throw ApiError.badRequest(attempts >= MAX_CODE_ATTEMPTS ? 'Too many wrong codes. Please send a new code.' : 'That code is not correct');
+  }
   const updated = await prisma.emergencyContact.update({
     where: { id },
-    data: { verifiedAt: new Date(), verificationCodeHash: null, verificationExpiresAt: null },
+    data: { verifiedAt: new Date(), verificationCodeHash: null, verificationExpiresAt: null, verificationAttempts: 0 },
   });
   return present(updated);
 }

@@ -5,6 +5,7 @@ import { ApiError } from '../utils/http.js';
 import { audit } from './audit.service.js';
 import { notificationProviders } from './notification.service.js';
 import { assistantInfo } from './assistant/index.js';
+import { disconnectUser } from '../realtime/socket.js';
 import { env } from '../config/env.js';
 
 /** Counts below this are suppressed in breakdowns that could identify individuals. */
@@ -37,6 +38,9 @@ export async function overview() {
       assistant: assistantInfo(),
       simulatorEnabled: env.ENABLE_SIMULATOR,
     },
+    mode: env.APP_MODE,
+    pendingResponderApplications: await prisma.responderProfile.count({ where: { status: { in: ['APPLIED', 'UNDER_REVIEW'] } } }),
+    pendingCallbacks: await prisma.callbackRequest.count({ where: { status: 'PENDING' } }),
   };
 }
 
@@ -72,19 +76,24 @@ export async function analytics() {
   };
 }
 
-export async function listUsers(params: { q?: string; role?: RoleName }) {
-  const rows = await prisma.user.findMany({
-    where: {
-      deletedAt: null,
-      role: params.role ? { name: params.role } : undefined,
-      ...(params.q ? { OR: [{ email: { contains: params.q } }, { displayName: { contains: params.q } }] } : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-    include: { role: true, organization: { select: { name: true } } },
-  });
+export async function listUsers(params: { q?: string; role?: RoleName; page: number; pageSize: number }) {
+  const where = {
+    deletedAt: null,
+    role: params.role ? { name: params.role } : undefined,
+    ...(params.q ? { OR: [{ email: { contains: params.q } }, { displayName: { contains: params.q } }] } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (params.page - 1) * params.pageSize,
+      take: params.pageSize,
+      include: { role: true, organization: { select: { name: true } } },
+    }),
+    prisma.user.count({ where }),
+  ]);
   // No phone numbers, contacts, reports or locations are exposed here.
-  return rows.map((u) => ({
+  return { total, items: rows.map((u) => ({
     id: u.id,
     email: u.email,
     displayName: u.displayName,
@@ -93,13 +102,16 @@ export async function listUsers(params: { q?: string; role?: RoleName }) {
     isActive: u.isActive,
     lastLoginAt: u.lastLoginAt,
     createdAt: u.createdAt,
-  }));
+  })) };
 }
 
 export async function setUserActive(actorId: string, userId: string, isActive: boolean, reason: string) {
   if (actorId === userId) throw ApiError.badRequest('You cannot deactivate your own account');
   await prisma.user.update({ where: { id: userId }, data: { isActive } });
-  if (!isActive) await prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (!isActive) {
+    await prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    disconnectUser(userId);
+  }
   await audit({ actorId, action: isActive ? 'user.activate' : 'user.deactivate', targetType: 'user', targetId: userId, reason });
 }
 
@@ -120,14 +132,22 @@ export async function createStaffUser(actorId: string, data: { email: string; di
 }
 
 /** Operational monitoring with pseudonymous user references — no names, no locations. */
-export async function listEmergencies(status?: string) {
-  const rows = await prisma.emergencyEvent.findMany({
-    where: status ? { status: status as never } : {},
-    orderBy: { activatedAt: 'desc' },
-    take: 200,
-    include: { notifications: { select: { status: true, channel: true, isSimulated: true } } },
-  });
-  return rows.map((e) => {
+export async function listEmergencies(params: { status?: string; page: number; pageSize: number }) {
+  const where = params.status ? { status: params.status as never } : {};
+  const [rows, total] = await Promise.all([
+    prisma.emergencyEvent.findMany({
+      where,
+      orderBy: { activatedAt: 'desc' },
+      skip: (params.page - 1) * params.pageSize,
+      take: params.pageSize,
+      include: {
+        notifications: { select: { status: true, channel: true, isSimulated: true } },
+        assignments: { select: { status: true } },
+      },
+    }),
+    prisma.emergencyEvent.count({ where }),
+  ]);
+  return { total, items: rows.map((e) => {
     const counts: Record<string, number> = {};
     for (const n of e.notifications) counts[n.status] = (counts[n.status] ?? 0) + 1;
     return {
@@ -140,6 +160,31 @@ export async function listEmergencies(status?: string) {
       activatedAt: e.activatedAt,
       closedAt: e.cancelledAt ?? e.resolvedAt,
       notifications: counts,
+      responderAssist: e.responderAssist,
+      responderAssigned: e.assignments.some((a) => ['ACCEPTED', 'EN_ROUTE', 'SUPPORTING', 'COMPLETED'].includes(a.status)),
     };
-  });
+  }) };
 }
+
+/** Operational health for admins: DB latency, integration modes, queues. No personal data. */
+export async function systemHealth() {
+  const t0 = Date.now();
+  await prisma.$queryRaw`SELECT 1`;
+  const dbLatencyMs = Date.now() - t0;
+  const [pendingCallbacks, pendingResponders, expiringResponders, activeAssignments] = await Promise.all([
+    prisma.callbackRequest.count({ where: { status: 'PENDING' } }),
+    prisma.responderProfile.count({ where: { status: { in: ['APPLIED', 'UNDER_REVIEW'] } } }),
+    prisma.responderProfile.count({ where: { status: 'APPROVED', verificationExpiresAt: { lt: new Date(Date.now() + 30 * 86400_000) } } }),
+    prisma.responderAssignment.count({ where: { status: { in: ['ACCEPTED', 'EN_ROUTE', 'SUPPORTING'] } } }),
+  ]);
+  return {
+    mode: env.APP_MODE,
+    database: { ok: true, latencyMs: dbLatencyMs },
+    integrations: { ...notificationProviders(), ivr: { provider: env.IVR_PROVIDER, simulated: true }, assistant: assistantInfo(), simulatorEnabled: env.ENABLE_SIMULATOR },
+    queues: { pendingCallbacks, pendingResponders, expiringResponders, activeAssignments },
+    lastRetentionRun: retentionState.lastRun,
+    uptimeSec: Math.round(process.uptime()),
+  };
+}
+
+export const retentionState: { lastRun: Date | null } = { lastRun: null };

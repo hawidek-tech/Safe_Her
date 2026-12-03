@@ -27,3 +27,15 @@ project yet. Treat them as a starting point for a thin native wrapper.
 - No silent recording; the microphone indicator and a notification are always visible.
 - Lock-screen notifications use neutral text ("SafeHer") — no names, locations or GBV wording.
 - Push "delivered" is never claimed: FCM/APNs only confirm acceptance.
+
+## Helpers a real build must provide
+The reference files call app-level pieces that are intentionally not included (they depend on the
+chosen wrapper architecture): `ApiClient` (HTTPS client + push-token registration), `SosDispatcher`
+(POST `/api/emergencies` with the stored session), `NotificationHelper` (neutral notification),
+`BuildConfig.APP_URL`, and drawable/string resources. Audit fixes applied: the voice service no longer
+shadows Kotlin's `check()` and restarts recognition with a capped backoff instead of a tight loop.
+
+## iOS note
+`OpenSOSIntent` opens the SOS **web** page (in Safari or the installed PWA). A native wrapper would
+instead route the URL to its own web view. iOS does not allow background keyword listening, so
+SafeWord works only while SafeHer is open in the foreground.

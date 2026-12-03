@@ -10,10 +10,10 @@ import { cx } from './ui';
 export function LogoMark({ className = 'size-9' }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden>
-      <rect width="40" height="40" rx="12" fill="var(--color-juniper-700)" />
+      <rect width="40" height="40" rx="12" fill="var(--color-plum-700)" />
       <path d="M11 31V19.5C11 14.25 15.03 10 20 10s9 4.25 9 9.5V31" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="20" cy="22.5" r="4" fill="var(--color-saffron-400)" />
-      <path d="M14.5 31h11" stroke="var(--color-saffron-400)" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="20" cy="22.5" r="4" fill="var(--color-rose-400)" />
+      <path d="M14.5 31h11" stroke="var(--color-rose-400)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -82,7 +82,7 @@ export function ReadAloud({ text, className }: { text: string; className?: strin
     <button
       type="button"
       onClick={() => (speaking ? stop() : speak(text))}
-      className={cx('inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-juniper-700 hover:bg-juniper-50', className)}
+      className={cx('inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-plum-700 hover:bg-plum-50', className)}
       aria-pressed={speaking}
     >
       {speaking ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}

@@ -75,7 +75,7 @@ describe('regressions for audited defects', () => {
   });
 
   it('rate-limit headers are sent on API responses', async () => {
-    const res = await request(getApp()).get('/api/health');
+    const res = await request(getApp()).get('/api/system/status');
     expect(res.headers['ratelimit-policy'] ?? res.headers['ratelimit']).toBeDefined();
   });
 
@@ -226,5 +226,18 @@ describe('safety plan, directory, system status', () => {
     const staff = (await org.get('/api/org/staff')).body.data;
     expect(staff.map((s: { email: string }) => s.email)).toContain('org@safeher.demo');
     expect(staff.map((s: { email: string }) => s.email)).not.toContain('clinic@safeher.demo');
+  });
+});
+
+describe('rate limiting design (A-17)', () => {
+  it('keys signed-in traffic by session and never blocks SOS activation through the general limiter', async () => {
+    const { rateKey, isProtectedFromGeneralLimit } = await import('../src/middleware/security.js');
+    const a = { cookies: { sh_session: 'token-a' }, ip: '10.0.0.1' } as never;
+    const b = { cookies: { sh_session: 'token-b' }, ip: '10.0.0.1' } as never;
+    expect(rateKey(a)).not.toBe(rateKey(b)); // same shared IP, different people
+    expect(rateKey({ cookies: {}, ip: '10.0.0.1' } as never)).toMatch(/^ip:/);
+    expect(isProtectedFromGeneralLimit({ method: 'POST', path: '/emergencies' } as never)).toBe(true);
+    expect(isProtectedFromGeneralLimit({ method: 'POST', path: '/gateways/ussd' } as never)).toBe(true);
+    expect(isProtectedFromGeneralLimit({ method: 'GET', path: '/contacts' } as never)).toBe(false);
   });
 });

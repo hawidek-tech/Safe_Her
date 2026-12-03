@@ -12,7 +12,7 @@ import { SERVICE_CATEGORIES, type EmergencyStatus, type Organization, type Refer
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? '' : String(v));
 
-function Table({ head, children, min = '44rem' }: { head: ReactNode[]; children: ReactNode; min?: string }) {
+export function Table({ head, children, min = '44rem' }: { head: ReactNode[]; children: ReactNode; min?: string }) {
   return (
     <div className="card overflow-x-auto">
       <table className="w-full text-sm" style={{ minWidth: min }}>
@@ -24,11 +24,25 @@ function Table({ head, children, min = '44rem' }: { head: ReactNode[]; children:
     </div>
   );
 }
-const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cx('px-4 py-3 align-top', className)}>{children}</td>;
+export function Pager({ page, total, onPage, pageSize = 25 }: { page: number; total: number; onPage: (p: number) => void; pageSize?: number }) {
+  const { t } = useI18n();
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (
+    <div className="mt-4 flex items-center justify-between text-sm">
+      <span className="text-ink-faint">{total} · {page}/{pages}</span>
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('common.back')}</Button>
+        <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('common.next')}</Button>
+      </div>
+    </div>
+  );
+}
 
-/** Single-series chart theme: one juniper hue, recessive grid, tooltip on hover. */
+export const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cx('px-4 py-3 align-top', className)}>{children}</td>;
+
+/** Single-series chart theme: one plum hue, recessive grid, tooltip on hover. */
 const AXIS = { stroke: 'var(--color-ink-faint)', fontSize: 12, tickLine: false, axisLine: false } as const;
-const TOOLTIP = { contentStyle: { borderRadius: 12, border: '1px solid var(--color-line)', boxShadow: 'var(--shadow-soft)', fontSize: 13 }, cursor: { fill: 'var(--color-juniper-50)' } };
+const TOOLTIP = { contentStyle: { borderRadius: 12, border: '1px solid var(--color-line)', boxShadow: 'var(--shadow-soft)', fontSize: 13 }, cursor: { fill: 'var(--color-plum-50)' } };
 
 function HBar({ data, label }: { data: { name: string; count: number }[]; label: string }) {
   if (!data.length) return <p className="py-8 text-center text-sm text-ink-faint">—</p>;
@@ -40,7 +54,7 @@ function HBar({ data, label }: { data: { name: string; count: number }[]; label:
           <XAxis type="number" allowDecimals={false} {...AXIS} />
           <YAxis type="category" dataKey="name" width={150} {...AXIS} />
           <Tooltip {...TOOLTIP} formatter={(v) => [v as number, label]} />
-          <Bar isAnimationActive={false} dataKey="count" fill="var(--color-juniper-500)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+          <Bar isAnimationActive={false} dataKey="count" fill="var(--color-plum-500)" radius={[0, 4, 4, 0]} maxBarSize={22} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -54,7 +68,7 @@ export function AdminDashboard() {
   useRealtime({ 'emergency:new': (() => ov.reload()) as never, 'emergency:update': (() => ov.reload()) as never });
   if (!ov.data || !an.data) return <Spinner />;
   const o = ov.data as {
-    users: number; activeAlerts: number; alertsLast30d: number; reportsLast30d: number; openReferrals: number;
+    users: number; activeAlerts: number; pendingResponderApplications: number; pendingCallbacks: number; alertsLast30d: number; reportsLast30d: number; openReferrals: number;
     organizations: { verified: number; pending: number };
     notificationStatus: Record<string, number>;
     integrations: Record<string, { provider?: string; simulated?: boolean }> & { assistant: { provider: string }; simulatorEnabled: boolean };
@@ -74,19 +88,19 @@ export function AdminDashboard() {
         <Stat label={t('admin.activeAlerts')} value={o.activeAlerts} icon={<Siren className="size-5" />} tone="ember" />
         <Stat label={t('admin.alerts30')} value={o.alertsLast30d} icon={<Activity className="size-5" />} />
         <Stat label={t('admin.reports30')} value={o.reportsLast30d} icon={<FileLock2 className="size-5" />} tone="info" />
-        <Stat label={t('admin.openReferrals')} value={o.openReferrals} icon={<ClipboardList className="size-5" />} tone="saffron" />
+        <Stat label={t('admin.openReferrals')} value={o.openReferrals} icon={<ClipboardList className="size-5" />} tone="rose" />
         <Stat label={t('admin.users')} value={o.users} icon={<Users className="size-5" />} />
         <Stat label={t('admin.verifiedOrgs')} value={o.organizations.verified} icon={<ShieldCheck className="size-5" />} />
-        <Stat label={t('admin.pendingOrgs')} value={o.organizations.pending} icon={<Building2 className="size-5" />} tone="saffron" />
+        <Stat label={t('admin.pendingOrgs')} value={o.organizations.pending} icon={<Building2 className="size-5" />} tone="rose" hint={`${t('system.pendingResponders')}: ${o.pendingResponderApplications} · ${t('system.pendingCallbacks')}: ${o.pendingCallbacks}`} />
         <Card className="p-5">
           <p className="mb-2 text-sm text-ink-soft">{t('admin.integrations')}</p>
           <div className="flex flex-wrap gap-1.5">
             {(['SMS', 'PUSH', 'VOICE'] as const).map((k) => (
-              <Badge key={k} tone={o.integrations[k]?.simulated ? 'saffron' : 'ok'} icon={o.integrations[k]?.simulated ? <FlaskConical className="size-3" /> : undefined}>
+              <Badge key={k} tone={o.integrations[k]?.simulated ? 'rose' : 'ok'} icon={o.integrations[k]?.simulated ? <FlaskConical className="size-3" /> : undefined}>
                 {k}: {o.integrations[k]?.simulated ? t('admin.simulated') : t('admin.live')}
               </Badge>
             ))}
-            <Badge tone="juniper">AI: {o.integrations.assistant.provider}</Badge>
+            <Badge tone="plum">AI: {o.integrations.assistant.provider}</Badge>
           </div>
         </Card>
       </div>
@@ -98,15 +112,15 @@ export function AdminDashboard() {
             <AreaChart data={daily} margin={{ left: -16, right: 8, top: 8 }}>
               <defs>
                 <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-juniper-500)" stopOpacity={0.22} />
-                  <stop offset="100%" stopColor="var(--color-juniper-500)" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--color-plum-500)" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="var(--color-plum-500)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="2 4" />
               <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" minTickGap={24} />
               <YAxis allowDecimals={false} {...AXIS} />
-              <Tooltip {...TOOLTIP} cursor={{ stroke: 'var(--color-juniper-300)' }} formatter={(v) => [v as number, t('admin.alertsChart')]} />
-              <Area isAnimationActive={false} type="monotone" dataKey="alerts" stroke="var(--color-juniper-600)" strokeWidth={2} fill="url(#g)" activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }} />
+              <Tooltip {...TOOLTIP} cursor={{ stroke: 'var(--color-plum-300)' }} formatter={(v) => [v as number, t('admin.alertsChart')]} />
+              <Area isAnimationActive={false} type="monotone" dataKey="alerts" stroke="var(--color-plum-600)" strokeWidth={2} fill="url(#g)" activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -155,7 +169,7 @@ export function AdminDashboard() {
   );
 }
 
-function ReasonModal({ title, warn, onConfirm, onClose, confirmLabel, danger }: { title: string; warn?: string; onConfirm: (reason: string) => Promise<void>; onClose: () => void; confirmLabel: string; danger?: boolean }) {
+export function ReasonModal({ title, warn, onConfirm, onClose, confirmLabel, danger }: { title: string; warn?: string; onConfirm: (reason: string) => Promise<void>; onClose: () => void; confirmLabel: string; danger?: boolean }) {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -201,7 +215,8 @@ function ReasonModal({ title, warn, onConfirm, onClose, confirmLabel, danger }: 
 export function AdminUsers() {
   const { t, formatDate } = useI18n();
   const [q, setQ] = useState('');
-  const users = useAsync(() => adminService.users(q ? { q } : undefined), [q]);
+  const [page, setPage] = useState(1);
+  const users = useAsync(() => adminService.users({ q: q || undefined, page }), [q, page]);
   const orgs = useAsync(() => adminService.orgs());
   const [toggle, setToggle] = useState<Row | null>(null);
   const [creating, setCreating] = useState(false);
@@ -211,15 +226,16 @@ export function AdminUsers() {
     <div>
       <PageHeader title={t('nav.adminUsers')} actions={<Button icon={<UserPlus className="size-4" />} onClick={() => setCreating(true)}>{t('admin.createStaff')}</Button>} />
       <div className="mb-4 max-w-sm">
-        <Input label={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input label={t('common.search')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
       </div>
       {!users.data ? <Spinner /> : (
+        <>
         <Table head={[t('auth.email'), t('auth.displayName'), t('admin.role'), t('admin.organization'), t('admin.lastLogin'), '']}>
-          {users.data.map((u) => (
+          {users.data.items.map((u) => (
             <tr key={s(u.id)}>
               <Td>{s(u.email)}</Td>
               <Td>{s(u.displayName)}</Td>
-              <Td><Badge tone={u.role === 'ADMIN' ? 'danger' : u.role === 'ORG_STAFF' ? 'info' : 'juniper'}>{s(u.role)}</Badge></Td>
+              <Td><Badge tone={u.role === 'ADMIN' ? 'danger' : u.role === 'ORG_STAFF' ? 'info' : u.role === 'SURVIVOR' ? 'plum' : 'ok'}>{s(u.role)}</Badge></Td>
               <Td>{s(u.organization) || '—'}</Td>
               <Td className="text-ink-faint">{u.lastLoginAt ? formatDate(s(u.lastLoginAt)) : '—'}</Td>
               <Td className="text-right">
@@ -228,6 +244,8 @@ export function AdminUsers() {
             </tr>
           ))}
         </Table>
+        <Pager page={page} total={users.data.total} onPage={setPage} />
+        </>
       )}
       {toggle && (
         <ReasonModal
@@ -346,16 +364,18 @@ export function AdminOrganizations() {
 
 export function AdminReferrals() {
   const { t, formatDate } = useI18n();
-  const { data } = useAsync(() => adminService.referrals());
+  const [page, setPage] = useState(1);
+  const { data } = useAsync(() => adminService.referrals(page), [page]);
   return (
     <div>
       <PageHeader title={t('nav.adminReferrals')} intro={t('admin.privacyNote')} />
       {!data ? <Spinner /> : (
+        <>
         <Table head={[t('org.caseCode'), t('admin.organization'), t('referral.field.serviceCategory'), t('common.status'), t('admin.hasReport'), t('common.date')]}>
-          {data.map((r) => (
+          {data.items.map((r) => (
             <tr key={s(r.id)}>
               <Td className="font-mono font-semibold">{s(r.caseCode)}</Td>
-              <Td>{s(r.organization)} {!!r.organizationIsDemo && <Badge tone="saffron">{t('common.demo')}</Badge>}</Td>
+              <Td>{s(r.organization)} {!!r.organizationIsDemo && <Badge tone="rose">{t('common.demo')}</Badge>}</Td>
               <Td>{t(`services.category.${s(r.serviceCategory)}`)}</Td>
               <Td><ReferralBadge status={r.status as ReferralStatus} /></Td>
               <Td>{r.hasReportAttached ? t('common.yes') : t('common.no')}</Td>
@@ -363,6 +383,8 @@ export function AdminReferrals() {
             </tr>
           ))}
         </Table>
+        <Pager page={page} total={data.total} onPage={setPage} />
+        </>
       )}
     </div>
   );
@@ -370,17 +392,19 @@ export function AdminReferrals() {
 
 export function AdminReports() {
   const { t, formatDate } = useI18n();
-  const { data, reload } = useAsync(() => adminService.reports());
+  const [page, setPage] = useState(1);
+  const { data, reload } = useAsync(() => adminService.reports(page), [page]);
   const [viewing, setViewing] = useState<Row | null>(null);
   const [content, setContent] = useState<Row | null>(null);
   return (
     <div>
       <PageHeader title={t('nav.adminReports')} intro={t('admin.sensitiveWarn')} />
       {!data ? <Spinner /> : (
+        <>
         <Table head={[t('reports.reference'), t('newReport.categoryLabel'), t('services.region'), t('common.status'), t('common.date'), '']} min="50rem">
-          {data.map((r) => (
+          {data.items.map((r) => (
             <tr key={s(r.id)}>
-              <Td className="font-mono">{s(r.referenceCode)} {!!r.isAnonymous && <Badge tone="saffron">{t('admin.anonymous')}</Badge>}</Td>
+              <Td className="font-mono">{s(r.referenceCode)} {!!r.isAnonymous && <Badge tone="rose">{t('admin.anonymous')}</Badge>}</Td>
               <Td>{t(`reports.category.${s(r.category)}`)}</Td>
               <Td>{s(r.region) || '—'}</Td>
               <Td>
@@ -393,6 +417,8 @@ export function AdminReports() {
             </tr>
           ))}
         </Table>
+        <Pager page={page} total={data.total} onPage={setPage} />
+        </>
       )}
       {viewing && (
         <ReasonModal
@@ -407,7 +433,7 @@ export function AdminReports() {
         {content && (
           <div className="space-y-3">
             <Alert tone="warning" title={t('admin.sensitiveWarn')} />
-            <div className="flex gap-2"><Badge tone="juniper">{t(`reports.category.${s(content.category)}`)}</Badge><ReportBadge status={content.status as ReportStatus} /></div>
+            <div className="flex gap-2"><Badge tone="plum">{t(`reports.category.${s(content.category)}`)}</Badge><ReportBadge status={content.status as ReportStatus} /></div>
             <p className="whitespace-pre-line rounded-xl bg-linen p-4">{s(content.description)}</p>
           </div>
         )}
@@ -418,27 +444,31 @@ export function AdminReports() {
 
 export function AdminEmergencies() {
   const { t, formatDate } = useI18n();
-  const { data, reload } = useAsync(() => adminService.emergencies());
+  const [page, setPage] = useState(1);
+  const { data, reload } = useAsync(() => adminService.emergencies(page), [page]);
   useRealtime({ 'emergency:new': (() => reload()) as never, 'emergency:update': (() => reload()) as never });
   return (
     <div>
       <PageHeader title={t('nav.adminEmergencies')} intro={t('admin.privacyNote')} />
       {!data ? <Spinner /> : (
+        <>
         <Table head={[t('admin.pseudonym'), t('common.status'), 'Trigger', t('sos.locationSharing'), t('admin.notifications'), t('common.date')]} min="50rem">
-          {data.map((e) => {
+          {data.items.map((e) => {
             const n = e.notifications as Record<string, number>;
             return (
               <tr key={s(e.id)}>
                 <Td className="font-mono">{s(e.user)}</Td>
-                <Td><span className="flex flex-wrap gap-1"><EmergencyBadge status={e.status as EmergencyStatus} />{!!e.isSimulated && <Badge tone="saffron">{t('common.simulated')}</Badge>}</span></Td>
+                <Td><span className="flex flex-wrap gap-1"><EmergencyBadge status={e.status as EmergencyStatus} />{!!e.isSimulated && <Badge tone="rose">{t('common.simulated')}</Badge>}</span></Td>
                 <Td>{t(`sos.trigger.${s(e.trigger)}`)}</Td>
-                <Td>{e.locationShared ? t('common.yes') : t('common.no')}</Td>
+                <Td>{e.locationShared ? t('common.yes') : t('common.no')}{e.responderAssigned ? <Badge tone="ok" className="ml-1">{t('sos.respondersTitle')}</Badge> : null}</Td>
                 <Td className="text-xs">{Object.entries(n).map(([k, v]) => `${t(`sos.attempt.${k}`)}: ${v}`).join(' · ') || '—'}</Td>
                 <Td className="text-ink-faint">{formatDate(s(e.activatedAt))}</Td>
               </tr>
             );
           })}
         </Table>
+        <Pager page={page} total={data.total} onPage={setPage} />
+        </>
       )}
     </div>
   );

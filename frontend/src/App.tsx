@@ -16,6 +16,10 @@ import Contacts from './pages/survivor/Contacts';
 import { NewReport, Reports } from './pages/survivor/Reports';
 import { Assistant, Referrals, Services } from './pages/survivor/SupportPages';
 import Settings from './pages/survivor/Settings';
+import SafetyPlan from './pages/survivor/SafetyPlan';
+import { PublicReport, TrackReport } from './pages/public/PublicReport';
+import { DigitalSafety, NearbyHelp } from './pages/public/HelpPages';
+import { ResponderApply } from './pages/responder/Responder';
 // Staff portals are lazy-loaded so survivors never download charting/admin code.
 const org = () => import('./pages/org/OrgPages');
 const adm = () => import('./pages/admin/AdminPages');
@@ -29,6 +33,11 @@ const AdminReferrals = lazy(() => adm().then((m) => ({ default: m.AdminReferrals
 const AdminReports = lazy(() => adm().then((m) => ({ default: m.AdminReports })));
 const AdminEmergencies = lazy(() => adm().then((m) => ({ default: m.AdminEmergencies })));
 const AdminAuditLogs = lazy(() => adm().then((m) => ({ default: m.AdminAuditLogs })));
+const admX = () => import('./pages/admin/AdminExtra');
+const AdminResponders = lazy(() => admX().then((m) => ({ default: m.AdminResponders })));
+const AdminCallbacks = lazy(() => admX().then((m) => ({ default: m.AdminCallbacks })));
+const AdminSystem = lazy(() => admX().then((m) => ({ default: m.AdminSystem })));
+const ResponderPortal = lazy(() => import('./pages/responder/Responder').then((m) => ({ default: m.ResponderPortal })));
 
 function SurvivorShell() {
   return (
@@ -50,6 +59,11 @@ export default function App() {
         <Route path="privacy" element={<Privacy />} />
         <Route path="safety" element={<SafetyInfo />} />
         <Route path="track/:token" element={<Track />} />
+        <Route path="report" element={<PublicReport />} />
+        <Route path="report/track" element={<TrackReport />} />
+        <Route path="help-nearby" element={<NearbyHelp />} />
+        <Route path="digital-safety" element={<DigitalSafety />} />
+        <Route path="responders/apply" element={<ResponderApply />} />
         <Route element={<GuestOnly />}>
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
@@ -68,6 +82,8 @@ export default function App() {
             <Route path="dashboard/referrals" element={<Referrals />} />
             <Route path="dashboard/assistant" element={<Assistant />} />
             <Route path="dashboard/settings" element={<Settings />} />
+            <Route path="dashboard/safety-plan" element={<SafetyPlan />} />
+            <Route path="dashboard/nearby" element={<NearbyHelp />} />
             <Route path="simulator" element={<Simulator />} />
           </Route>
         </Route>
@@ -92,6 +108,15 @@ export default function App() {
           <Route path="admin/reports" element={<AdminReports />} />
           <Route path="admin/emergencies" element={<AdminEmergencies />} />
           <Route path="admin/audit-logs" element={<AdminAuditLogs />} />
+          <Route path="admin/responders" element={<AdminResponders />} />
+          <Route path="admin/callbacks" element={<AdminCallbacks />} />
+          <Route path="admin/system" element={<AdminSystem />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={['RESPONDER_APPLICANT', 'VERIFIED_VOLUNTEER', 'SUPPORT_WORKER']} />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="responder" element={<ResponderPortal />} />
         </Route>
       </Route>
 

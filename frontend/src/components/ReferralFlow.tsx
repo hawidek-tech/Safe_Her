@@ -130,7 +130,7 @@ export function ReferralFlow({ org, onClose }: { org: Organization; onClose: () 
       {step === 'review' && preview && (
         <div className="space-y-5">
           <div>
-            <h3 className="mb-2 font-sans text-sm font-semibold uppercase tracking-wide text-juniper-700">{t('referral.willShare')}</h3>
+            <h3 className="mb-2 font-sans text-sm font-semibold uppercase tracking-wide text-plum-700">{t('referral.willShare')}</h3>
             <dl className="divide-y divide-line rounded-xl border border-line">
               {fieldRows
                 .filter(([, v]) => v)
@@ -156,7 +156,7 @@ export function ReferralFlow({ org, onClose }: { org: Organization; onClose: () 
         <div className="flex flex-col items-center py-6 text-center">
           <CheckCircle2 className="size-12 text-ok" />
           <p className="mt-3 text-lg font-semibold">{t('referral.sent')}</p>
-          <Link to="/dashboard/referrals" className="mt-4 font-semibold text-juniper-700 underline" onClick={onClose}>
+          <Link to="/dashboard/referrals" className="mt-4 font-semibold text-plum-700 underline" onClick={onClose}>
             {t('referral.listTitle')}
           </Link>
         </div>

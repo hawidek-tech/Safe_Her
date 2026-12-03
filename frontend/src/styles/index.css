@@ -6,59 +6,66 @@
 @import 'tailwindcss';
 
 /*
- * SafeHer design tokens — "Sanctuary"
- * juniper  : calm, trust, protection (primary)
- * saffron  : warmth, hope (accent, used sparingly)
- * ember    : SOS only — urgent but not neon
- * linen    : warm, non-clinical surfaces
+ * SafeHer design tokens
+ * plum   : dignity, strength, trust (primary)
+ * rose   : warmth, hope (accent, used sparingly)
+ * ember  : SOS and serious warnings ONLY
+ * ok/teal: verified and success states
+ * linen  : warm cream, non-clinical surfaces
  */
 @theme {
   --font-display: 'Fraunces Variable', 'Noto Sans Ethiopic', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Ethiopic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-ink: #17262a;
-  --color-ink-soft: #4a5a5c;
-  --color-ink-faint: #6f7d7e;
+  /* Deep charcoal text */
+  --color-ink: #2a2230;
+  --color-ink-soft: #57495a;
+  --color-ink-faint: #7a6c7c;
 
-  --color-linen: #faf7f2;
-  --color-sand: #f3ede3;
-  --color-line: #e5ded2;
+  /* Warm cream surfaces */
+  --color-linen: #fbf7f3;
+  --color-sand: #f4ebe5;
+  --color-line: #e9ddd6;
   --color-card: #ffffff;
 
-  --color-juniper-50: #eef6f3;
-  --color-juniper-100: #d7ebe4;
-  --color-juniper-200: #b0d6c9;
-  --color-juniper-300: #7fb9a7;
-  --color-juniper-500: #2f7f6c;
-  --color-juniper-600: #236957;
-  --color-juniper-700: #1b5446;
-  --color-juniper-800: #143f35;
-  --color-juniper-900: #0e2d26;
+  /* Primary: deep plum — dignity, strength, trust */
+  --color-plum-50: #f8f1f6;
+  --color-plum-100: #efdeeb;
+  --color-plum-200: #ddbdd6;
+  --color-plum-300: #c394ba;
+  --color-plum-500: #8b3f80;
+  --color-plum-600: #74326b;
+  --color-plum-700: #5f2758;
+  --color-plum-800: #4b1e46;
+  --color-plum-900: #321430;
 
-  --color-saffron-50: #fdf5e8;
-  --color-saffron-100: #f9e6c4;
-  --color-saffron-400: #e3a64a;
-  --color-saffron-500: #d38b26;
-  --color-saffron-700: #8f5a12;
+  /* Accent: warm rose — hope, warmth (used sparingly) */
+  --color-rose-50: #fdf2f1;
+  --color-rose-100: #f8ddd9;
+  --color-rose-400: #e3958c;
+  --color-rose-500: #d47a70;
+  --color-rose-700: #9b4a41;
 
+  /* Urgent: reserved for SOS and serious warnings only */
   --color-ember-50: #fcefec;
   --color-ember-100: #f8d9d2;
   --color-ember-500: #c4402e;
   --color-ember-600: #b13524;
   --color-ember-700: #8f2a1c;
 
-  --color-ok: #2c7a55;
-  --color-ok-bg: #e6f3ec;
-  --color-warn: #93620f;
+  /* Verified / success: teal */
+  --color-ok: #1d7468;
+  --color-ok-bg: #e2f2ef;
+  --color-warn: #8a5a10;
   --color-warn-bg: #fbf0d9;
-  --color-info: #2b5f8a;
-  --color-info-bg: #e7f0f8;
+  --color-info: #3d5a8a;
+  --color-info-bg: #eaeff8;
 
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.75rem;
-  --shadow-soft: 0 1px 2px rgb(23 38 42 / 0.04), 0 4px 16px -4px rgb(23 38 42 / 0.08);
-  --shadow-lift: 0 2px 4px rgb(23 38 42 / 0.05), 0 12px 32px -8px rgb(23 38 42 / 0.16);
+  --shadow-soft: 0 1px 2px rgb(42 34 48 / 0.04), 0 4px 16px -4px rgb(42 34 48 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(42 34 48 / 0.05), 0 12px 32px -8px rgb(42 34 48 / 0.16);
 }
 
 @layer base {
@@ -80,12 +87,12 @@
     font-optical-sizing: auto;
   }
   :focus-visible {
-    outline: 3px solid var(--color-saffron-400);
+    outline: 3px solid var(--color-plum-500);
     outline-offset: 2px;
     border-radius: 6px;
   }
   ::selection {
-    background: var(--color-juniper-100);
+    background: var(--color-plum-100);
   }
 }
 
@@ -97,10 +104,10 @@ html.hc {
   --color-linen: #ffffff;
   --color-sand: #ffffff;
   --color-line: #000000;
-  --color-juniper-600: #0b3d31;
-  --color-juniper-700: #082d24;
-  --color-juniper-50: #ffffff;
-  --color-juniper-100: #e8f5f0;
+  --color-plum-600: #4b1e46;
+  --color-plum-700: #321430;
+  --color-plum-50: #ffffff;
+  --color-plum-100: #f3e6f0;
   --color-ember-600: #8a1c0f;
 }
 html.hc .card,
@@ -134,14 +141,14 @@ html.rm *::after {
     box-shadow: var(--shadow-soft);
   }
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-juniper-600;
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-plum-600;
   }
   .tibeb {
     /* Restrained geometric band inspired by Ethiopian tibeb weaving */
     height: 10px;
     background-image:
-      linear-gradient(135deg, transparent 37%, var(--color-saffron-400) 37%, var(--color-saffron-400) 63%, transparent 63%),
-      linear-gradient(45deg, transparent 37%, var(--color-juniper-500) 37%, var(--color-juniper-500) 63%, transparent 63%);
+      linear-gradient(135deg, transparent 37%, var(--color-rose-400) 37%, var(--color-rose-400) 63%, transparent 63%),
+      linear-gradient(45deg, transparent 37%, var(--color-plum-300) 37%, var(--color-plum-300) 63%, transparent 63%);
     background-size: 14px 10px;
     background-position: 0 0, 7px 0;
     opacity: 0.55;

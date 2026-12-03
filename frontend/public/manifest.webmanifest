@@ -4,8 +4,8 @@
   "description": "Safety and support for women and girls in Ethiopia.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#faf7f2",
-  "theme_color": "#1b5446",
+  "background_color": "#fbf7f3",
+  "theme_color": "#5f2758",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }],
   "shortcuts": [{ "name": "Emergency SOS", "url": "/dashboard/emergency" }, { "name": "Safety information", "url": "/safety" }]
 }

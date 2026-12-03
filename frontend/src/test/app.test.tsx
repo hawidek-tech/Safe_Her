@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import en from '../i18n/en';
 import { DICTS, I18nProvider, translate } from '../i18n';
+const en = DICTS.en;
 import { SOSButton } from '../components/SOSButton';
 import { VerificationBadge } from '../components/status';
 import { matchesPhrase } from '../hooks/useVoiceTrigger';

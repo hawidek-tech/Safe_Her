@@ -1,8 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import en, { type Dict } from './en';
+import enBase, { type Dict } from './en';
 import am from './am';
 import om from './om';
 import ti from './ti';
+import enExt, { type ExtDict } from './ext/en';
+import amExt from './ext/am';
+import omExt from './ext/om';
+import tiExt from './ext/ti';
 
 export type Lang = 'en' | 'am' | 'om' | 'ti';
 
@@ -13,7 +17,25 @@ export const LANGUAGES: { code: Lang; native: string; english: string; speech: s
   { code: 'ti', native: 'ትግርኛ', english: 'Tigrinya', speech: 'ti-ET', locale: 'ti-ET' },
 ];
 
-export const DICTS: Record<Lang, Dict> = { en, am, om, ti };
+type FullDict = Dict & ExtDict;
+
+/** Deep merge so extension files can add keys inside existing sections (e.g. nav, services.category). */
+function merge<T>(base: unknown, ext: unknown): T {
+  if (!ext || typeof ext !== 'object' || Array.isArray(ext)) return (ext ?? base) as T;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(ext as Record<string, unknown>)) {
+    out[k] = k in out && typeof out[k] === 'object' && !Array.isArray(out[k]) ? merge<unknown>(out[k], v) : v;
+  }
+  return out as T;
+}
+
+const en = merge<FullDict>(enBase, enExt);
+export const DICTS: Record<Lang, FullDict> = {
+  en,
+  am: merge<FullDict>(am, amExt),
+  om: merge<FullDict>(om, omExt),
+  ti: merge<FullDict>(ti, tiExt),
+};
 const STORAGE_KEY = 'sh_lang';
 
 function lookup(dict: unknown, path: string): unknown {

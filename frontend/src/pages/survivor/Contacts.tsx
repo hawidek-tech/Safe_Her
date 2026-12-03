@@ -57,7 +57,7 @@ function ContactForm({ initial, onDone }: { initial?: Contact; onDone: () => voi
                 type="button"
                 aria-pressed={on}
                 onClick={() => setValue('channels', on ? channels.filter((x) => x !== c) : [...channels, c], { shouldValidate: true })}
-                className={`h-10 rounded-full border px-4 text-sm font-semibold ${on ? 'border-juniper-700 bg-juniper-700 text-white' : 'border-line bg-white text-ink-soft'}`}
+                className={`h-10 rounded-full border px-4 text-sm font-semibold ${on ? 'border-plum-700 bg-plum-700 text-white' : 'border-line bg-white text-ink-soft'}`}
               >
                 {t(`sos.channel.${c}`)}
               </button>
@@ -140,7 +140,7 @@ export default function Contacts() {
           <li key={c.id} className={`card p-5 ${c.isActive ? '' : 'opacity-70'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="grid size-11 place-items-center rounded-full bg-juniper-100 font-bold text-juniper-800">{c.name[0]?.toUpperCase()}</span>
+                <span className="grid size-11 place-items-center rounded-full bg-plum-100 font-bold text-plum-800">{c.name[0]?.toUpperCase()}</span>
                 <div>
                   <p className="font-semibold">{c.name}</p>
                   <p className="text-sm text-ink-faint">{c.phoneMasked}{c.relationship ? ` · ${c.relationship}` : ''}</p>
@@ -149,7 +149,7 @@ export default function Contacts() {
               <Badge tone={c.isActive ? 'ok' : 'neutral'}>{c.isActive ? t('contacts.active') : t('contacts.inactive')}</Badge>
             </div>
             <div className="mt-4 flex flex-wrap gap-1.5">
-              {c.channels.map((ch) => <Badge key={ch} tone="juniper">{t(`sos.channel.${ch}`)}</Badge>)}
+              {c.channels.map((ch) => <Badge key={ch} tone="plum">{t(`sos.channel.${ch}`)}</Badge>)}
               {c.canReceiveLocation && <Badge tone="info" icon={<MapPin className="size-3" />}>{t('sos.locationSharing')}</Badge>}
               <Badge tone={c.verified ? 'ok' : 'warn'} icon={c.verified ? <ShieldCheck className="size-3" /> : undefined}>{c.verified ? t('contacts.verified') : t('contacts.unverified')}</Badge>
               {c.channels.includes('PUSH') && !c.hasDevice && <Badge tone="neutral">{t('contacts.noDevice')}</Badge>}

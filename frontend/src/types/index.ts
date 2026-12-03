@@ -1,4 +1,5 @@
-export type Role = 'SURVIVOR' | 'ORG_STAFF' | 'ADMIN';
+export type Role = 'SURVIVOR' | 'ORG_STAFF' | 'ADMIN' | 'RESPONDER_APPLICANT' | 'VERIFIED_VOLUNTEER' | 'SUPPORT_WORKER';
+export const RESPONDER_ROLES: Role[] = ['RESPONDER_APPLICANT', 'VERIFIED_VOLUNTEER', 'SUPPORT_WORKER'];
 
 export interface User {
   id: string;
@@ -31,7 +32,7 @@ export interface Contact {
 
 export type EmergencyStatus = 'ACTIVATED' | 'PROCESSING' | 'NOTIFICATION_SENT' | 'DELIVERED' | 'FAILED' | 'CANCELLED' | 'RESOLVED';
 export type AttemptStatus = 'QUEUED' | 'ACCEPTED' | 'SENT' | 'DELIVERED' | 'FAILED';
-export type Trigger = 'BUTTON' | 'RAPID_PRESS' | 'VOICE' | 'SMS' | 'USSD' | 'SHORTCUT';
+export type Trigger = 'BUTTON' | 'RAPID_PRESS' | 'VOICE' | 'SMS' | 'USSD' | 'SHORTCUT' | 'IVR';
 
 export interface NotificationAttempt {
   id: string;
@@ -58,8 +59,13 @@ export interface EmergencyEvent {
   activatedAt: string;
   cancelledAt: string | null;
   resolvedAt: string | null;
-  lastLocation: { coords: string; accuracyM: number | null; source: string; capturedAt: string } | null;
+  lastLocation: { coords: string | null; area: string | null; isApproximate: boolean; accuracyM: number | null; source: string; capturedAt: string } | null;
   notifications: NotificationAttempt[];
+  responderAssist: boolean;
+  responders: {
+    offered: number;
+    assigned: { id: string; status: string; firstName: string; type: 'VOLUNTEER' | 'SUPPORT_WORKER'; organization: string | null; isSimulated: boolean; respondedAt: string | null }[];
+  };
   audio: { id: string; mimeType: string; sizeBytes: number; durationSec: number | null; createdAt: string; retentionUntil: string }[];
 }
 
@@ -87,6 +93,7 @@ export interface Settings {
     textScale: number;
     reducedMotion: boolean;
     readAloud: boolean;
+    responderAssistEnabled: boolean;
   };
   voice: { enabled: boolean; phrase: string | null; language: string; microphoneGranted: boolean; lastActivatedAt: string | null };
   providers: Record<Channel, { provider: string; simulated: boolean }>;
@@ -113,8 +120,8 @@ export interface Report {
   updatedAt: string;
 }
 
-export type ServiceCategory = 'HEALTHCARE' | 'LEGAL' | 'COUNSELLING' | 'SHELTER' | 'CRISIS_CENTRE' | 'SOCIAL_SUPPORT' | 'EMERGENCY';
-export const SERVICE_CATEGORIES: ServiceCategory[] = ['HEALTHCARE', 'LEGAL', 'COUNSELLING', 'SHELTER', 'CRISIS_CENTRE', 'SOCIAL_SUPPORT', 'EMERGENCY'];
+export type ServiceCategory = 'HEALTHCARE' | 'LEGAL' | 'COUNSELLING' | 'SHELTER' | 'CRISIS_CENTRE' | 'SOCIAL_SUPPORT' | 'EMERGENCY' | 'GBV_ORGANIZATION';
+export const SERVICE_CATEGORIES: ServiceCategory[] = ['HEALTHCARE', 'LEGAL', 'COUNSELLING', 'SHELTER', 'CRISIS_CENTRE', 'SOCIAL_SUPPORT', 'EMERGENCY', 'GBV_ORGANIZATION'];
 
 export interface Organization {
   id: string;
@@ -124,6 +131,12 @@ export interface Organization {
   region: string;
   city: string;
   address: string | null;
+  addressPublic: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  accessibilityInfo: string | null;
+  hoursVerified: boolean;
+  lastVerifiedAt: string | null;
   phone: string | null;
   email: string | null;
   website: string | null;
@@ -180,4 +193,67 @@ export interface ChatTurn {
   source?: 'curated' | 'ai';
   fallback?: boolean;
   crisis?: boolean;
+}
+
+export interface SystemStatus {
+  mode: 'demo' | 'production';
+  simulated: { sms: boolean; push: boolean; voice: boolean; ivr: boolean; dispatch: boolean };
+  simulatorEnabled: boolean;
+  assistant: 'curated' | 'anthropic';
+}
+
+export type ResponderStatus = 'APPLIED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'REVOKED';
+export type TrainingStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+export interface ResponderProfile {
+  id: string;
+  type: 'VOLUNTEER' | 'SUPPORT_WORKER';
+  status: ResponderStatus;
+  organization: { id: string; name: string; isDemo: boolean } | null;
+  trainingStatus: TrainingStatus;
+  trainingCompletedAt: string | null;
+  serviceAreas: string[];
+  languages: string[];
+  availabilityNotes: string | null;
+  identityVerified: boolean;
+  verificationExpiresAt: string | null;
+  decisionReason: string | null;
+  isAvailable: boolean;
+  availableUntil: string | null;
+  createdAt: string;
+}
+export type AssignmentStatus = 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'EN_ROUTE' | 'SUPPORTING' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
+export interface ResponderAssignment {
+  id: string;
+  status: AssignmentStatus;
+  distanceKm: number | null;
+  language: string;
+  isSimulated: boolean;
+  offeredAt: string;
+  respondedAt: string | null;
+  closedAt: string | null;
+  expiresAt: string | null;
+}
+export interface AssignmentDetail {
+  id: string;
+  status: AssignmentStatus;
+  alias: string | null;
+  language: string;
+  activatedAt: string;
+  eventStatus: EmergencyStatus;
+  location: { coords: string | null; area: string | null; isApproximate: boolean; accuracyM: number | null; capturedAt: string } | null;
+  distanceKm: number | null;
+  isSimulated: boolean;
+}
+export interface SafetyPlanContent {
+  safePlaces: string[];
+  importantDocuments: string[];
+  codeWord: string;
+  communication: string;
+  emergencySteps: string;
+  followUp: string;
+  notes: string;
+}
+export interface Paged<T> {
+  items: T[];
+  total: number;
 }

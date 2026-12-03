@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Clock, Globe2, HandHeart, HeartPulse, Home, Languages, Mail, MapPin, Phone, Scale, Search, Siren, Users } from 'lucide-react';
+import { Accessibility, BadgeCheck, Clock, Globe2, Languages, Lock, Mail, MapPin, Phone, Search } from 'lucide-react';
 import { LANGUAGES, useI18n } from '../i18n';
 import { orgService } from '../services';
 import { useOnline } from '../hooks/misc';
@@ -9,18 +9,15 @@ import { Alert, Badge, Button, EmptyState, Modal, Spinner, cx } from './ui';
 import { VerificationBadge } from './status';
 import { SERVICE_CATEGORIES, type Organization, type ServiceCategory } from '../types';
 import { ReferralFlow } from './ReferralFlow';
-
-export const CATEGORY_ICON: Record<ServiceCategory, React.ReactNode> = {
-  HEALTHCARE: <HeartPulse />, LEGAL: <Scale />, COUNSELLING: <HandHeart />, SHELTER: <Home />, CRISIS_CENTRE: <Building2 />,
-  SOCIAL_SUPPORT: <Users />, EMERGENCY: <Siren />,
-};
+import { HandHeart } from 'lucide-react';
+import { CATEGORY_ICONS as CATEGORY_ICON } from './categoryIcons';
 
 function OrgCard({ org, onOpen }: { org: Organization; onOpen: () => void }) {
   const { t } = useI18n();
   return (
     <article className={cx('card flex flex-col p-5', org.isDemo && 'border-dashed')}>
       <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-juniper-50 text-juniper-700 [&_svg]:size-5">{CATEGORY_ICON[org.category]}</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-plum-50 text-plum-700 [&_svg]:size-5">{CATEGORY_ICON[org.category]}</span>
         <div className="min-w-0">
           <h3 className="font-sans text-[1.02rem] font-semibold leading-snug tracking-normal text-ink">{org.name}</h3>
           <p className="text-sm text-ink-faint">{t(`services.category.${org.category}`)}</p>
@@ -59,15 +56,20 @@ export function OrgDetail({ org, canRefer, onRefer }: { org: Organization; canRe
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        <Badge tone="juniper">{t(`services.category.${org.category}`)}</Badge>
+        <Badge tone="plum">{t(`services.category.${org.category}`)}</Badge>
         <VerificationBadge org={org} />
       </div>
       {org.isDemo && <Alert tone="warning" title={t('services.demoNotice')} />}
+      {!org.addressPublic && (
+        <p className="flex items-center gap-2 rounded-xl bg-plum-50 px-4 py-3 text-sm text-plum-800"><Lock className="size-4" />{t('services.confidentialAddress')}</p>
+      )}
       <p className="leading-relaxed text-ink-soft">{org.description}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
         {[
           [<MapPin key="a" />, t('services.address'), [org.address, org.city, org.region].filter(Boolean).join(', ')],
-          [<Clock key="b" />, t('services.hours'), org.operatingHours],
+          [<Clock key="b" />, t('services.hours'), `${org.operatingHours}${org.hoursVerified ? '' : ` (${t('services.hoursUnverified')})`}`],
+          [<Accessibility key="g" />, t('services.accessibility'), org.accessibilityInfo],
+          [<BadgeCheck key="h" />, t('services.verified'), org.lastVerifiedAt ? t('services.lastVerified', { date: new Date(org.lastVerifiedAt).toLocaleDateString() }) : t('services.notYetVerified')],
           [<Phone key="c" />, t('services.phone'), org.phone],
           [<Mail key="d" />, t('services.email'), org.email],
           [<Globe2 key="e" />, t('services.website'), org.website],
@@ -85,7 +87,7 @@ export function OrgDetail({ org, canRefer, onRefer }: { org: Organization; canRe
       </dl>
       <div className="flex flex-wrap gap-2">
         {org.phone && !org.isDemo && (
-          <a href={`tel:${org.phone.replace(/\s/g, '')}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-white px-5 font-semibold text-ink hover:border-juniper-300">
+          <a href={`tel:${org.phone.replace(/\s/g, '')}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-white px-5 font-semibold text-ink hover:border-plum-300">
             <Phone className="size-4" /> {t('services.call')}
           </a>
         )}
@@ -109,6 +111,9 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [region, setRegion] = useState('');
+  const [city, setCity] = useState('');
+  const [language, setLanguage] = useState('');
+  const [cities, setCities] = useState<string[]>([]);
   const category = (params.get('category') ?? '') as ServiceCategory | '';
   const [orgs, setOrgs] = useState<Organization[] | null>(null);
   const [regions, setRegions] = useState<string[]>([]);
@@ -118,14 +123,14 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
   const [referTo, setReferTo] = useState<Organization | null>(null);
 
   useEffect(() => {
-    orgService.regions().then(setRegions).catch(() => undefined);
+    orgService.facets().then((f) => { setRegions(f.regions); setCities(f.cities); }).catch(() => undefined);
   }, []);
 
   useEffect(() => {
     const handle = setTimeout(async () => {
       setError(null);
       try {
-        const data = await orgService.list({ q: q.trim() || undefined, category, region: region || undefined });
+        const data = await orgService.list({ q: q.trim() || undefined, category, region: region || undefined, city: city || undefined, language: language || undefined });
         setOrgs(data);
         setCachedAt(null);
       } catch (e) {
@@ -135,6 +140,8 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
             (o) =>
               (!category || o.category === category) &&
               (!region || o.region === region) &&
+              (!city || o.city === city) &&
+              (!language || o.languages.includes(language)) &&
               (!q || `${o.name} ${o.city} ${o.description}`.toLowerCase().includes(q.toLowerCase())),
           );
           setOrgs(filtered);
@@ -143,7 +150,7 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
       }
     }, 250);
     return () => clearTimeout(handle);
-  }, [q, category, region, online, t]);
+  }, [q, category, region, city, language, online, t]);
 
   const hasDemo = useMemo(() => orgs?.some((o) => o.isDemo), [orgs]);
   const setCategory = (c: string) => {
@@ -156,7 +163,7 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
   return (
     <div>
       <div className="card mb-5 space-y-4 p-4 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_11rem_11rem_11rem]">
           <label className="relative block">
             <span className="sr-only">{t('common.search')}</span>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-ink-faint" aria-hidden />
@@ -165,16 +172,30 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t('services.searchPlaceholder')}
-              className="h-12 w-full rounded-xl border border-line bg-white pl-11 pr-4 focus:border-juniper-500 focus:outline-none focus:ring-4 focus:ring-juniper-100"
+              className="h-12 w-full rounded-xl border border-line bg-white pl-11 pr-4 focus:border-plum-500 focus:outline-none focus:ring-4 focus:ring-plum-100"
             />
           </label>
           <label className="block">
             <span className="sr-only">{t('services.region')}</span>
-            <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-white px-3.5 focus:border-juniper-500 focus:outline-none focus:ring-4 focus:ring-juniper-100">
+            <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-white px-3.5 focus:border-plum-500 focus:outline-none focus:ring-4 focus:ring-plum-100">
               <option value="">{t('services.allRegions')}</option>
               {regions.map((r) => (
                 <option key={r}>{r}</option>
               ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="sr-only">{t('services.city')}</span>
+            <select value={city} onChange={(e) => setCity(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-white px-3.5 focus:border-plum-500 focus:outline-none focus:ring-4 focus:ring-plum-100">
+              <option value="">{t('services.allCities')}</option>
+              {cities.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="sr-only">{t('services.language')}</span>
+            <select value={language} onChange={(e) => setLanguage(e.target.value)} className="h-12 w-full rounded-xl border border-line bg-white px-3.5 focus:border-plum-500 focus:outline-none focus:ring-4 focus:ring-plum-100">
+              <option value="">{t('services.allLanguages')}</option>
+              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
             </select>
           </label>
         </div>
@@ -187,7 +208,7 @@ export function ServiceDirectory({ canRefer = false }: { canRefer?: boolean }) {
               onClick={() => setCategory(c)}
               className={cx(
                 'inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors [&_svg]:size-4',
-                category === c ? 'border-juniper-700 bg-juniper-700 text-white' : 'border-line bg-white text-ink-soft hover:border-juniper-300',
+                category === c ? 'border-plum-700 bg-plum-700 text-white' : 'border-line bg-white text-ink-soft hover:border-plum-300',
               )}
             >
               {c && CATEGORY_ICON[c as ServiceCategory]}

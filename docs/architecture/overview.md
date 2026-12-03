@@ -35,3 +35,21 @@ Referral, ReferralUpdate, AdminAuditLog. See `backend/prisma/schema.prisma` for 
 - `layouts/` Public & Dashboard (role-based navigation; Quick Exit always visible; Esc×2 shortcut).
 - Staff portals are lazy-loaded so survivors never download admin/charting code.
 - `public/sw.js` caches the app shell and static assets — **never** API responses.
+
+## Verified responder network
+```
+apply (public) ─▶ RESPONDER_APPLICANT (no access)
+admin: VERIFY_IDENTITY ─▶ SET_TRAINING(COMPLETED) ─▶ APPROVE ─▶ VERIFIED_VOLUNTEER / SUPPORT_WORKER (expires; RENEW)
+                                                   └▶ SUSPEND / REVOKE ─▶ back to applicant, sessions revoked, open requests cancelled
+SOS with assistance opted-in ─▶ offerToResponders():
+   eligible = approved ∧ unexpired ∧ trained ∧ available ∧ (within RADIUS of the fix ∨ serves the typed area)
+   rank: speaks the survivor's language, then distance ─▶ ≤ RESPONDER_MAX_OFFERS OFFERED (rounded km only)
+accept ─▶ lock the event row ─▶ first wins (ACCEPTED), the rest EXPIRED, later accepts 409
+assigned responder sees alias, area, location while ACCEPTED/EN_ROUTE/SUPPORTING; cancel/resolve closes access
+```
+
+## Feature-phone channels
+USSD (`CON`/`END` text menus), SMS keywords and IVR share `featurePhone.service.ts`. They never assume GPS, create anonymous keypad reports (numeric reference + PIN), and queue call-backs that admins work from the call-back page.
+
+## Modes
+`APP_MODE` (demo | production) drives the DEMO banner, demo credentials on the login page, simulator availability and startup warnings. `/api/system/status` exposes it to the UI.

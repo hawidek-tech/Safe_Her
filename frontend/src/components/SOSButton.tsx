@@ -51,19 +51,23 @@ export function SOSButton({ onActivate, holdMs = 2000, rapidPress = true, disabl
     [onActivate, reset],
   );
 
-  const tick = useCallback(() => {
-    if (holdStart.current == null) return;
-    const p = Math.min(1, (performance.now() - holdStart.current) / holdMs);
-    setProgress(p);
-    if (p >= 1) fire('BUTTON');
-    else raf.current = requestAnimationFrame(tick);
+  // Animation step kept in a ref so the rAF loop never captures a stale or uninitialised callback.
+  const tickRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    tickRef.current = () => {
+      if (holdStart.current == null) return;
+      const p = Math.min(1, (performance.now() - holdStart.current) / holdMs);
+      setProgress(p);
+      if (p >= 1) fire('BUTTON');
+      else raf.current = requestAnimationFrame(() => tickRef.current());
+    };
   }, [holdMs, fire]);
 
   const begin = useCallback(() => {
     if (disabled || holdStart.current != null) return;
     holdStart.current = performance.now();
-    raf.current = requestAnimationFrame(tick);
-  }, [disabled, tick]);
+    raf.current = requestAnimationFrame(() => tickRef.current());
+  }, [disabled]);
 
   const end = useCallback(() => {
     if (holdStart.current == null) return;

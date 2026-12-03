@@ -9,8 +9,31 @@ import { authService, emergencyService, settingsService } from '../../services';
 import { toApiError } from '../../services/api';
 import { useAsync } from '../../hooks/misc';
 import { getRecognitionCtor } from '../../hooks/useSpeech';
+import { useVoiceTrigger } from '../../hooks/useVoiceTrigger';
 import { Alert, Badge, Button, Card, CardTitle, Input, PageHeader, Select, Toggle } from '../../components/ui';
 import type { Settings as S } from '../../types';
+
+/** Practice mode: listens for the phrase but only reports a match — never sends an alert. */
+function SafeWordTest({ phrase, lang }: { phrase: string; lang: string }) {
+  const { t } = useI18n();
+  const [result, setResult] = useState<'matched' | null>(null);
+  const v = useVoiceTrigger({ phrase: phrase || null, lang, onTrigger: () => setResult('matched') });
+  if (!v.supported || !phrase) return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-dashed border-plum-200 p-4">
+      <p className="text-sm font-semibold">{t('safeword.testMode')}</p>
+      <p className="text-xs text-ink-faint">{t('safeword.testIntro')}</p>
+      {v.listening && <p className="flex items-center gap-2 text-sm font-semibold text-plum-700" role="status"><Mic className="pulse-dot size-4" />{t('safeword.testListening')}</p>}
+      {v.listening && v.lastHeard && <p className="text-xs text-ink-faint">{t('voice.heard', { text: v.lastHeard.slice(-60) })}</p>}
+      {result === 'matched' && <Alert tone="success" title={t('safeword.testMatched')} />}
+      {!v.listening && v.lastHeard && result !== 'matched' && <Alert tone="neutral" title={t('safeword.testNotMatched')} />}
+      {v.error && <Alert tone="danger" title={t('voice.micDenied')} />}
+      <Button size="sm" variant={v.listening ? 'outline' : 'soft'} onClick={() => { setResult(null); if (v.listening) v.stop(); else v.start(); }}>
+        {v.listening ? t('voice.stopListening') : t('safeword.testStart')}
+      </Button>
+    </div>
+  );
+}
 
 export default function Settings() {
   const { t, setLang, formatDate } = useI18n();
@@ -102,11 +125,12 @@ export default function Settings() {
             <Toggle label={t('settings.rapidPress')} checked={d.rapidPressEnabled} onChange={(v) => device({ rapidPressEnabled: v })} />
             <Toggle label={t('settings.shareName')} hint={t('settings.shareNameHint')} checked={d.shareNameInAlerts} onChange={(v) => device({ shareNameInAlerts: v })} />
             <Toggle label={t('settings.audioAllowed')} hint={t('settings.audioHint')} checked={d.audioRecordingAllowed} onChange={(v) => device({ audioRecordingAllowed: v })} />
+            <Toggle label={t('settings.responderAssist')} hint={t('settings.responderAssistHint')} checked={d.responderAssistEnabled} onChange={(v) => device({ responderAssistEnabled: v })} />
             <div className="rounded-xl bg-linen p-3 text-sm">
               <p className="mb-2 font-semibold">{t('settings.providers')}</p>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(settings.providers).map(([ch, p]) => (
-                  <Badge key={ch} tone={p.simulated ? 'saffron' : 'ok'} icon={p.simulated ? <FlaskConical className="size-3" /> : undefined}>
+                  <Badge key={ch} tone={p.simulated ? 'rose' : 'ok'} icon={p.simulated ? <FlaskConical className="size-3" /> : undefined}>
                     {t(`sos.channel.${ch}`)}: {p.simulated ? t('common.simulated') : p.provider}
                   </Badge>
                 ))}
@@ -116,8 +140,9 @@ export default function Settings() {
         </Card>
 
         <Card id="voice">
-          <CardTitle icon={<Mic className="size-4" />}>{t('voice.title')}</CardTitle>
+          <CardTitle icon={<Mic className="size-4" />}>{t('safeword.title')}</CardTitle>
           <div className="space-y-4">
+            <p className="text-sm text-ink-soft">{t('safeword.intro')}</p>
             {!getRecognitionCtor() && <Alert tone="warning" title={t('voice.unsupported')} />}
             <Input label={t('voice.phrase')} hint={t('voice.phraseHint')} value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" />
             <Select label={t('voice.language')} value={settings.voice.language} onChange={(e) => voice({ language: e.target.value })}>
@@ -131,7 +156,10 @@ export default function Settings() {
               onChange={(v) => voice({ enabled: v, ...(phrase.trim() !== (settings.voice.phrase ?? '') ? { phrase: phrase.trim() } : {}) })}
             />
             <Button variant="outline" onClick={() => voice({ phrase: phrase.trim() })} disabled={phrase.trim() === (settings.voice.phrase ?? '')}>{t('common.save')}</Button>
+            <SafeWordTest phrase={settings.voice.phrase ?? ''} lang={settings.voice.language} />
+            <p className="text-xs leading-relaxed text-ink-faint">{t('safeword.safeguards')}</p>
             <p className="text-xs leading-relaxed text-ink-faint">{t('voice.limits')}</p>
+            <p className="text-xs leading-relaxed text-ink-faint">{t('safeword.notInvisible')}</p>
           </div>
         </Card>
 
@@ -142,7 +170,7 @@ export default function Settings() {
           <Toggle label={t('settings.readAloud')} checked={prefs.readAloud} onChange={(v) => a11y({ readAloud: v })} />
           <div className="mt-3">
             <label htmlFor="scale" className="text-sm font-semibold">{t('settings.textSize')}: {prefs.textScale}%</label>
-            <input id="scale" type="range" min={90} max={150} step={10} value={prefs.textScale} onChange={(e) => a11y({ textScale: Number(e.target.value) })} className="mt-2 w-full accent-juniper-700" />
+            <input id="scale" type="range" min={90} max={150} step={10} value={prefs.textScale} onChange={(e) => a11y({ textScale: Number(e.target.value) })} className="mt-2 w-full accent-plum-700" />
           </div>
         </Card>
 

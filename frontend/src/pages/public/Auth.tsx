@@ -9,6 +9,7 @@ import { useAuth, homeFor } from '../../contexts/AuthContext';
 import { toApiError } from '../../services/api';
 import { Alert, Button, Checkbox, Input, Select } from '../../components/ui';
 import { LogoMark } from '../../components/brand';
+import { useSystem } from '../../contexts/SystemContext';
 
 function PasswordToggle({ show, onToggle }: { show: boolean; onToggle: () => void }) {
   const { t } = useI18n();
@@ -36,12 +37,14 @@ function AuthShell({ title, subtitle, children, aside }: { title: string; subtit
 const DEMO = [
   { role: 'Survivor', email: 'demo@safeher.demo', pw: 'SafeHerDemo2026' },
   { role: 'Organisation (Demo legal aid)', email: 'org@safeher.demo', pw: 'SafeHerOrg2026' },
+  { role: 'Responder (Demo volunteer)', email: 'volunteer@safeher.demo', pw: 'SafeHerResp2026' },
   { role: 'Admin', email: 'admin@safeher.demo', pw: 'SafeHerAdmin2026' },
 ];
 
 export function Login() {
   const { t } = useI18n();
   const { login, sessionExpired } = useAuth();
+  const system = useSystem();
   const nav = useNavigate();
   const loc = useLocation() as { state?: { from?: string } };
   const [show, setShow] = useState(false);
@@ -68,9 +71,10 @@ export function Login() {
       aside={
         <>
           <Alert tone="info" title={t('auth.safetyTip')} />
+          {system?.mode === 'demo' && (
           <div className="card p-5">
             <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
-              <KeyRound className="size-4 text-saffron-500" /> {t('auth.demoTitle')}
+              <KeyRound className="size-4 text-rose-500" /> {t('auth.demoTitle')}
             </p>
             <ul className="space-y-2">
               {DEMO.map((d) => (
@@ -81,7 +85,7 @@ export function Login() {
                       setValue('email', d.email);
                       setValue('password', d.pw);
                     }}
-                    className="w-full rounded-xl border border-line px-3 py-2.5 text-left text-sm hover:border-juniper-300 hover:bg-juniper-50"
+                    className="w-full rounded-xl border border-line px-3 py-2.5 text-left text-sm hover:border-plum-300 hover:bg-plum-50"
                   >
                     <span className="block font-semibold text-ink">{d.role}</span>
                     <span className="text-ink-faint">{d.email}</span>
@@ -90,6 +94,7 @@ export function Login() {
               ))}
             </ul>
           </div>
+          )}
         </>
       }
     >
@@ -111,7 +116,7 @@ export function Login() {
       </form>
       <p className="mt-6 text-center text-sm text-ink-soft">
         {t('auth.noAccount')}{' '}
-        <Link to="/register" className="font-semibold text-juniper-700 hover:underline">
+        <Link to="/register" className="font-semibold text-plum-700 hover:underline">
           {t('auth.submitRegister')}
         </Link>
       </p>
@@ -200,7 +205,7 @@ export function Register() {
           label={
             <>
               {t('auth.acceptTerms')} —{' '}
-              <Link to="/privacy" target="_blank" className="font-semibold text-juniper-700 underline">
+              <Link to="/privacy" target="_blank" className="font-semibold text-plum-700 underline">
                 {t('auth.termsLink')}
               </Link>
             </>
@@ -212,7 +217,7 @@ export function Register() {
       </form>
       <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-sm text-ink-soft">
         <Info className="size-4" aria-hidden /> {t('auth.haveAccount')}{' '}
-        <Link to="/login" className="font-semibold text-juniper-700 hover:underline">
+        <Link to="/login" className="font-semibold text-plum-700 hover:underline">
           {t('auth.submitLogin')}
         </Link>
       </p>

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookHeart, ClipboardList, FileLock2, HandHeart, Settings, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, BookHeart, ClipboardList, FileLock2, HandHeart, MapPinned, NotebookPen, Settings, ShieldCheck, Users, Wifi } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useAuth } from '../../contexts/AuthContext';
 import { useEmergency } from '../../contexts/EmergencyContext';
@@ -50,14 +50,14 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Card className="flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_0%,var(--color-ember-50),transparent_70%)] py-8">
           <SOSButton onActivate={trigger} holdMs={settings?.device.holdToActivateMs} rapidPress={settings?.device.rapidPressEnabled ?? true} />
-          <Link to="/dashboard/emergency" className="mt-2 text-sm font-semibold text-juniper-700 hover:underline">
+          <Link to="/dashboard/emergency" className="mt-2 text-sm font-semibold text-plum-700 hover:underline">
             {t('nav.emergency')} →
           </Link>
         </Card>
 
         <div className="space-y-6">
           <Card>
-            <CardTitle icon={<Users className="size-4" />} action={<Link to="/dashboard/contacts" className="text-sm font-semibold text-juniper-700 hover:underline">{t('dashboard.manage')}</Link>}>
+            <CardTitle icon={<Users className="size-4" />} action={<Link to="/dashboard/contacts" className="text-sm font-semibold text-plum-700 hover:underline">{t('dashboard.manage')}</Link>}>
               {t('dashboard.contactsCard')}
             </CardTitle>
             {contacts.data && activeContacts.length === 0 ? (
@@ -70,7 +70,7 @@ export default function Dashboard() {
                 <ul className="flex flex-wrap gap-2">
                   {activeContacts.map((c) => (
                     <li key={c.id} className="inline-flex items-center gap-2 rounded-full bg-linen py-1 pl-1 pr-3 text-sm">
-                      <span className="grid size-7 place-items-center rounded-full bg-juniper-100 text-xs font-bold text-juniper-800">{c.name[0]?.toUpperCase()}</span>
+                      <span className="grid size-7 place-items-center rounded-full bg-plum-100 text-xs font-bold text-plum-800">{c.name[0]?.toUpperCase()}</span>
                       {c.name}
                       {c.verified && <ShieldCheck className="size-3.5 text-ok" aria-label={t('contacts.verified')} />}
                     </li>
@@ -88,9 +88,12 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Shortcut to="/dashboard/reports/new" icon={<FileLock2 />} title={t('dashboard.reportCard')} body={t('dashboard.reportBody')} tone="bg-juniper-50 text-juniper-700" />
-        <Shortcut to="/dashboard/services" icon={<HandHeart />} title={t('dashboard.servicesCard')} body={t('dashboard.servicesBody')} tone="bg-saffron-50 text-saffron-700" />
-        <Shortcut to="/dashboard/settings" icon={<Settings />} title={t('dashboard.settingsCard')} body={t('settings.emergency')} tone="bg-sand text-ink-soft" />
+        <Shortcut to="/dashboard/reports/new" icon={<FileLock2 />} title={t('dashboard.reportCard')} body={t('dashboard.reportBody')} tone="bg-plum-50 text-plum-700" />
+        <Shortcut to="/dashboard/services" icon={<HandHeart />} title={t('dashboard.servicesCard')} body={t('dashboard.servicesBody')} tone="bg-rose-50 text-rose-700" />
+        <Shortcut to="/dashboard/settings" icon={<Settings />} title={t('dashboard.settingsCard')} body={`${t('settings.language')} · ${t('settings.accessibility')}`} tone="bg-sand text-ink-soft" />
+        <Shortcut to="/dashboard/safety-plan" icon={<NotebookPen />} title={t('dashboard2.safetyPlanCard')} body={t('dashboard2.safetyPlanBody')} tone="bg-plum-50 text-plum-700" />
+        <Shortcut to="/dashboard/nearby" icon={<MapPinned />} title={t('dashboard2.nearbyCard')} body={t('dashboard2.nearbyBody')} tone="bg-ok-bg text-ok" />
+        <Shortcut to="/digital-safety" icon={<Wifi />} title={t('dashboard2.digitalCard')} body={t('dashboard2.digitalBody')} tone="bg-rose-50 text-rose-700" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -112,7 +115,7 @@ export default function Dashboard() {
           )}
         </Card>
         <Card>
-          <CardTitle icon={<HandHeart className="size-4" />} action={<Link to="/dashboard/referrals" className="text-sm font-semibold text-juniper-700 hover:underline">{t('common.view')}</Link>}>
+          <CardTitle icon={<HandHeart className="size-4" />} action={<Link to="/dashboard/referrals" className="text-sm font-semibold text-plum-700 hover:underline">{t('common.view')}</Link>}>
             {t('dashboard.referralsCard')}
           </CardTitle>
           {referrals.data?.length ? (
@@ -120,7 +123,7 @@ export default function Dashboard() {
               {referrals.data.slice(0, 4).map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0 truncate">
-                    {r.organization.name} {r.organization.isDemo && <Badge tone="saffron">{t('common.demo')}</Badge>}
+                    {r.organization.name} {r.organization.isDemo && <Badge tone="rose">{t('common.demo')}</Badge>}
                   </span>
                   <ReferralBadge status={r.status} />
                 </li>

@@ -122,7 +122,29 @@ const INTENTS: Intent[] = [
     id: 'plan',
     keywords: ['plan', 'leave', 'prepare', 'escape', 'ዕቅድ', 'እቅድ', 'karoora', 'መደብ'],
     reply: { en: SAFETY.plan.en, am: SAFETY.plan.am, om: SAFETY.plan.om, ti: SAFETY.plan.ti },
-    suggestions: [{ labelKey: 'nav.offline', to: '/safety' }],
+    suggestions: [{ labelKey: 'nav.safetyPlan', to: '/dashboard/safety-plan' }, { labelKey: 'nav.offline', to: '/safety' }],
+  },
+  {
+    id: 'digital',
+    keywords: ['online', 'phone hacked', 'hacked', 'photos', 'images', 'picture', 'sextortion', 'stalk', 'tracking me', 'spy', 'password', 'facebook', 'telegram', 'tiktok', 'ኦንላይን', 'ፎቶ', 'ምስል', 'suuraa', 'ስእሊ'],
+    reply: {
+      en: 'Online abuse is real abuse and it is not your fault. The Digital safety page explains stalking, harassment, image abuse, sextortion and account safety. Changing passwords or blocking someone can alert them, so plan changes with a support worker if you think you are being watched. SafeHer never asks you to upload intimate images.',
+      am: 'የኢንተርኔት ጥቃት እውነተኛ ጥቃት ነው፤ የእርስዎ ጥፋት አይደለም። የዲጂታል ደህንነት ገጽ ስለ ማሳደድ፣ ትንኮሳ፣ የምስል ጥቃት፣ ወሲባዊ ማስፈራሪያና የመለያ ደህንነት ያብራራል። የይለፍ ቃል መቀየር ወይም ማገድ ሊያሳውቀው ይችላል፤ ክትትል እየተደረገብዎ ከሆነ ከድጋፍ ባለሙያ ጋር ያቅዱ። SafeHer የግል ምስሎችን እንዲጭኑ በፍጹም አይጠይቅም።',
+      om: "Miidhaan interneetii miidhaa dhugaati, dogoggora keessan miti. Fuulli Nageenya dijitaalaa waa'ee hordoffii, dararaa, miidhaa suuraa fi nageenya herregaa ibsa. Jecha icciitii jijjiiruun ykn dhorkuun isa beeksisuu danda'a; yoo hordofamtan hojjetaa deeggarsaa waliin karoorfadhaa. SafeHer suuraa dhuunfaa akka galchitan gonkumaa hin gaafatu.",
+      ti: 'ዓመጽ ኢንተርነት ናይ ሓቂ ዓመጽ እዩ፤ ናትኩም ጌጋ ኣይኮነን። ገጽ ዲጂታላዊ ድሕንነት ብዛዕባ ክትትል፣ ምትንኻፍ፣ ዓመጽ ስእልን ድሕንነት ሕሳብን ይገልጽ። ቃል ምሕላፍ ምቕያር ወይ ምእጋድ ከፍልጦ ይኽእል፤ ክትትል እንተሃልዩ ምስ ሰራሕተኛ ደገፍ መደቡ። SafeHer ብሕታዊ ስእልታት ክትጽዕኑ ፈጺሙ ኣይሓትትን።',
+    },
+    suggestions: [{ labelKey: 'nav.digitalSafety', to: '/digital-safety' }],
+  },
+  {
+    id: 'responder',
+    keywords: ['responder', 'volunteer', 'someone to come', 'come to me', 'ምላሽ ሰጪ', 'በጎ ፈቃደኛ', 'tola ooltuu', 'deebii kennaa', 'ወለንተኛ', 'መላሲ'],
+    reply: {
+      en: 'If you turn it on in Settings, your SOS can also ask ONE trained, verified responder near you. Only verified people are asked, they see your area only after accepting, and their access ends when the alert closes. In this demo responders are fictional, so nobody will actually come. In danger, call 991.',
+      am: 'በቅንብሮች ውስጥ ካበሩት SOSዎ በአቅራቢያዎ ያለ አንድ የሰለጠነ የተረጋገጠ ምላሽ ሰጪም ሊጠይቅ ይችላል። የሚጠየቁት የተረጋገጡ ብቻ ናቸው፤ አካባቢዎን የሚያዩት ከተቀበሉ በኋላ ብቻ ነው፤ ማንቂያው ሲዘጋ መዳረሻቸው ያበቃል። በዚህ ማሳያ ምላሽ ሰጪዎቹ ምናባዊ ናቸው። አደጋ ላይ ከሆኑ 991 ይደውሉ።',
+      om: "Qindaa'ina keessatti yoo bantan, SOS keessan deebii kennaa leenji'e fi mirkanaa'e TOKKO isin bira jiru gaafachuu danda'a. Kan mirkanaa'an qofatu gaafatama; erga fudhatanii booda qofa naannoo keessan argu; akeekkachiisni yoo cufamu seensi isaanii dhaabata. Fakkeenya kana keessatti deebii kennitoonni kan uumamaniidha. Balaa keessa yoo jirtan 991 bilbilaa.",
+      ti: 'ኣብ ቅጥዒታት እንተኣበርኩሞ፣ SOS ኩም ኣብ ቀረባኹም ዘሎ ሓደ ዝሰልጠነን ዝተረጋገጸን መላሲ እውን ክሓትት ይኽእል። ዝሕተቱ ዝተረጋገጹ ጥራይ እዮም፤ ከባቢኹም ዝርእዩ ድሕሪ ምቕባል ጥራይ እዩ፤ መጠንቀቕታ ምስ ተዓጽወ ምእታዎም ይውዳእ። ኣብዚ ኣብነት መለስቲ ምናባውያን እዮም። ኣብ ሓደጋ እንተሎኹም 991 ደውሉ።',
+    },
+    suggestions: [{ labelKey: 'nav.settings', to: '/dashboard/settings' }, { labelKey: 'nav.emergency', to: '/dashboard/emergency' }],
   },
   {
     id: 'blame',

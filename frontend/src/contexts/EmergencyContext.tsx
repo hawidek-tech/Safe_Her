@@ -18,6 +18,10 @@ interface EmergencyCtx {
   refresh: () => Promise<void>;
   shareLocation: boolean;
   setShareLocation: (v: boolean) => void;
+  areaLabel: string;
+  setAreaLabel: (v: string) => void;
+  requestResponders: boolean;
+  setRequestResponders: (v: boolean) => void;
   trigger: (t: Trigger) => void;
   sending: boolean;
   notice: string | null;
@@ -36,6 +40,8 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<Settings | null>(null);
   const [active, setActive] = useState<EmergencyEvent | null>(null);
   const [shareLocation, setShareLocation] = useState(false);
+  const [areaLabel, setAreaLabel] = useState('');
+  const [requestResponders, setRequestResponders] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [pendingTrigger, setPendingTrigger] = useState<Trigger | null>(null);
   const [sending, setSending] = useState(false);
@@ -44,6 +50,10 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
   const [offlineHelp, setOfflineHelp] = useState(false);
   const geoPromise = useRef<Promise<Awaited<ReturnType<typeof getLocationOnce>>> | null>(null);
   const watchId = useRef<number | null>(null);
+  const areaRef = useRef('');
+  useEffect(() => {
+    areaRef.current = areaLabel;
+  }, [areaLabel]);
   const lastSent = useRef(0);
 
   const setSettings = useCallback(
@@ -70,6 +80,7 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         setSettings(s);
         setShareLocation(s.device.locationSharingMode === 'ALWAYS');
+        setRequestResponders(s.device.responderAssistEnabled);
       })
       .catch(() => undefined);
     refresh();
@@ -108,6 +119,8 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
             accuracyM: Math.round(p.coords.accuracy),
             source: p.coords.accuracy < 100 ? 'GPS' : 'NETWORK',
             capturedAt: new Date(p.timestamp).toISOString(),
+            // Keep the area the survivor described on every update, so it is never lost.
+            ...(areaRef.current.trim() ? { areaLabel: areaRef.current.trim() } : {}),
           })
           .catch(() => undefined);
       },
@@ -131,8 +144,15 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
         if (geo?.ok) location = geo.location;
         else if (geo && !geo.ok) setNotice(geo.reason === 'denied' ? t('sos.geoDenied') : t('sos.geoUnavailable'));
       }
+      // A typed area is location information too, so it is only sent when sharing is on.
+      if (shareLocation && areaLabel.trim()) location = { ...(location ?? {}), areaLabel: areaLabel.trim(), ...(location ? {} : { source: 'MANUAL' as const }) };
       try {
-        const res = await emergencyService.activate({ trigger: trig, shareLocation, location });
+        const res = await emergencyService.activate({
+          trigger: trig,
+          shareLocation,
+          location,
+          requestResponders: requestResponders && !!settings?.device.responderAssistEnabled,
+        });
         setActive(res.event);
         if (res.duplicate) setNotice(t('sos.duplicate'));
         if (shareLocation && !location && geoPromise.current && res.event.locationShared) {
@@ -147,7 +167,7 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
         geoPromise.current = null;
       }
     },
-    [shareLocation, t],
+    [shareLocation, areaLabel, requestResponders, settings, t],
   );
 
   const trigger = useCallback(
@@ -206,6 +226,10 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
       refresh,
       shareLocation,
       setShareLocation,
+      areaLabel,
+      setAreaLabel,
+      requestResponders,
+      setRequestResponders,
       trigger,
       sending,
       notice,
@@ -215,7 +239,7 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
       stopLocation: act(emergencyService.stopLocation),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [settings, active, shareLocation, trigger, sending, notice, error, refresh, setSettings],
+    [settings, active, shareLocation, areaLabel, requestResponders, trigger, sending, notice, error, refresh, setSettings],
   );
 
   return (

@@ -1,147 +1,106 @@
 # SafeHer
 
 **Her Voice. Her Safety. Her Future.**
-A multilingual, privacy-centred safety and support platform for women and girls in Ethiopia.
+A multilingual, privacy-centred platform for reporting gender-based violence (GBV) and reaching support in Ethiopia.
 BRUH-Enat Women’s Tech Innovation Hackathon 2026 — Track 1: Reporting GBV & Accessing Support.
 
-> SafeHer is **not an emergency service**. It never contacts police, family or organisations
-> automatically. In danger: **991** (police), **907** (ambulance), **939** (fire) — confirm locally.
+> SafeHer is **not an emergency service**. It never contacts police, family or organisations automatically.
+> In danger: **991** (police) · **907** (ambulance) · **939** (fire) — confirm locally.
+> This repository runs in **DEMO mode**: all people, organisations and responders are fictional, and all messaging is simulated.
 
----
+## Survivor journey
+1. Understand the help available (landing, safety information, digital safety, assistant).
+2. Decide whether to report: confidential, linked or anonymous, with or without an account.
+3. Find services: directory (category/region/city/language filters, verification labels) and Nearby Help (distances computed on the device).
+4. Decide what to share: a referral preview shows exactly which fields go to the organisation.
+5. Follow up privately; withdraw consent at any time.
+6. In an emergency: SOS (hold or triple-tap), SafeWord voice phrase, Quick Settings / Action Button shortcuts (reference code), or USSD/SMS/IVR from a basic phone — optionally asking one **verified** responder nearby.
 
-## What works today
-
-| Area | Status |
+## Status at a glance
+| Capability | Status |
 |---|---|
-| Registration, login, logout, server-revocable sessions, role-based routes (Survivor / Organisation / Admin) | ✅ implemented + tested |
-| Emergency SOS: hold-to-send, triple-tap, cancellable countdown, real per-contact notification statuses, cancel / “I’m safe” follow-ups | ✅ |
-| Location sharing: opt-in per alert, encrypted at rest, expiring tracking link, stops on cancel/resolve | ✅ |
-| Trusted contacts (max 5): add / edit / pause / delete / SMS verification code, per-contact channels and location permission | ✅ |
-| Optional audio recording: separate consent, visible recording state, magic-byte validated upload, AES-256-GCM encrypted files, owner-only access, 30-day auto-deletion | ✅ |
-| Voice phrase activation: foreground-only (Web Speech API), visible mic indicator, phrase encrypted | ✅ where the browser supports it |
-| Confidential GBV reports: 8 categories, optional description (encrypted), linked or anonymous (code + access key), consent screen | ✅ |
-| Support directory: search, category & region filters, verification labels, demo records always labelled “Demo — not a real organisation” | ✅ |
-| Referrals: server-generated preview of exactly what is shared, explicit consent, org accept/decline/progress, survivor withdrawal revokes access | ✅ |
-| Organisation portal & Admin dashboard (aggregate analytics, small-cell suppression, audited sensitive access, audit log) | ✅ |
-| 4 languages (English, አማርኛ, Afaan Oromoo, ትግርኛ) across the whole UI, read-aloud, voice dictation | ✅ (non-English = draft translations, need native-speaker review) |
-| Offline safety information (service worker + saved directory copy) | ✅ (production build) |
-| Responsible assistant: curated multilingual answers by default; optional Claude provider with strict rules and safe fallback | ✅ curated; AI provider needs an API key |
-| SMS / USSD feature-phone access | ✅ gateway endpoints + clearly-labelled simulator; **live telecom not connected** |
-| SMS / push / voice-call delivery to contacts | ⚠️ **Simulated** until provider credentials are added (adapters written) |
-| Native Android / iOS | ⚠️ Reference Kotlin/Swift source only — see [`mobile/README.md`](mobile/README.md) |
+| Auth, sessions, roles (Survivor, Org staff, Admin, Responder applicant/volunteer/support worker) | ✅ implemented + tested |
+| Confidential & anonymous reporting (web, no-account public form, USSD/SMS keypad reports) | ✅ |
+| Support directory, Nearby Help Finder (list + schematic map), organisation portal & staff view | ✅ |
+| Consent-based referrals with preview, audit and withdrawal | ✅ |
+| Emergency SOS: race-safe, honest per-contact statuses, location/area opt-in with expiring link, cancel/resolve | ✅ |
+| SafeWord (voice phrase) with test mode | ✅ in supporting browsers, foreground only |
+| Verified responder network: application → verification → availability → matching → single acceptance → portal | ✅ (all responders fictional; dispatch simulated) |
+| Safety plan (encrypted), digital GBV safety guidance, optional encrypted audio evidence | ✅ |
+| USSD / SMS / IVR | ✅ simulators · ⛔ live telecom needs a partner |
+| SMS / push / voice delivery to contacts | ⚠️ simulated (adapters written, untested live) |
+| 4 languages (English, አማርኛ, Afaan Oromoo, ትግርኛ), read-aloud, high contrast, text size, reduced motion | ✅ (non-English drafts need native review) |
+| Native Android/iOS | ⚠️ reference source only, not compiled |
 
-Nothing is presented as live when it is simulated: alerts, settings, the admin dashboard and the
-simulator all show a **Simulated** badge.
+Details: [integration status](docs/integrations/INTEGRATION_STATUS.md) · [platform limitations](docs/limitations/PLATFORM_LIMITATIONS.md).
 
-## Tech stack
-- **Frontend:** React 19 + TypeScript, Vite, Tailwind CSS v4, React Router, Axios, React Hook Form + Zod, Lucide, Recharts, Socket.IO client. Self-hosted fonts (Fraunces, Plus Jakarta Sans, Noto Sans Ethiopic) — no third-party requests.
-- **Backend:** Node.js + Express + TypeScript, Prisma ORM, MySQL 8/9, Socket.IO, Zod, Helmet, express-rate-limit, bcrypt, JWT (in httpOnly cookie, backed by a revocable session row), multer.
-- **Mobile (reference):** Kotlin (Quick Settings tile, foreground voice service, FCM), Swift (App Intent / Action Button).
+## Architecture
+React 19 + TypeScript + Vite + Tailwind v4 frontend · Express + TypeScript + Prisma + MySQL backend · Socket.IO realtime · Zod validation · provider adapters for SMS/push/voice/IVR/AI/storage. See [docs/architecture/overview.md](docs/architecture/overview.md).
 
-## Repository layout
 ```
 SafeHer/
-├── backend/            Express API, Prisma schema, migrations, seed, tests
-│   ├── prisma/         schema.prisma · migrations/ · seed.ts
-│   ├── src/            config · controllers · middleware · routes · services · validators · integrations · realtime · utils
-│   └── tests/          41 integration tests (Vitest + Supertest, real MySQL test DB)
-├── frontend/           React app
-│   └── src/            components · layouts · pages · routes · hooks · contexts · services · i18n · styles · types · test
-├── mobile/             android/ (Kotlin) · ios/ (Swift) — reference source
-├── docs/               architecture · api · security · testing
-└── .env.example
+├── backend/   Express API · prisma/ (schema, 3 migrations, seed) · tests/ (69 integration tests)
+├── frontend/  React app · src/i18n (typed dictionaries + ext/) · src/test (16 unit tests)
+├── e2e/       browser scenarios A–G (puppeteer-core + local Chrome)
+├── mobile/    Kotlin / Swift reference integrations
+└── docs/      audit · architecture · api · security · testing · deployment · integrations · limitations
 ```
 
-## Quick start (local)
+## Prerequisites
+Node.js ≥ 20 · MySQL 8+ · (for e2e) Google Chrome.
 
-**Prerequisites:** Node.js ≥ 20, MySQL 8+ (e.g. `brew install mysql && brew services start mysql`).
-
+## Setup
 ```bash
-# 1. Database (adjust the password)
+# 1. Database (choose your own password)
 mysql -u root -e "CREATE DATABASE safeher CHARACTER SET utf8mb4;
   CREATE DATABASE safeher_test CHARACTER SET utf8mb4;
   CREATE USER 'safeher'@'localhost' IDENTIFIED BY 'change-me';
   GRANT ALL ON safeher.* TO 'safeher'@'localhost';
-  GRANT ALL ON safeher_test.* TO 'safeher'@'localhost';
-  GRANT ALL ON \`prisma_migrate_shadow_db%\`.* TO 'safeher'@'localhost';
-  GRANT CREATE, DROP ON *.* TO 'safeher'@'localhost';"
+  GRANT ALL ON safeher_test.* TO 'safeher'@'localhost';"
 
 # 2. Backend
 cd backend
-cp ../.env.example .env        # fill DATABASE_URL, TEST_DATABASE_URL and generate the secrets (commands are in the file)
+cp ../.env.example .env      # fill DATABASE_URL, TEST_DATABASE_URL and generate secrets (commands inside)
 npm install
 npx prisma generate
-npx prisma migrate deploy      # or: npm run db:migrate (dev, creates new migrations)
-npm run db:seed                # fictional demo data
-npm run dev                    # http://localhost:4000
+npx prisma migrate deploy    # applies all migrations; safe on existing data
+npm run db:seed              # fictional demo data (idempotent; NEVER in production)
+npm run dev                  # http://localhost:4000 — prints a readiness report
 
 # 3. Frontend (new terminal)
-cd frontend
-npm install
-npm run dev                    # http://localhost:5173  (proxies /api and /socket.io to :4000)
+cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
+npm ≥ 11 may warn that install scripts were skipped. Running `npx prisma generate` as above covers it.
 
-> npm ≥ 11 may warn that install scripts were skipped (`allow-scripts`). That is fine: run `npx prisma generate` manually as above.
-
-### Demo accounts (fictional data)
+## Demo accounts (fictional)
 | Role | Email | Password |
 |---|---|---|
-| Survivor | `demo@safeher.demo` | `SafeHerDemo2026` (phone +251911000001) |
-| Organisation (Demo: Tesfa Legal Aid) | `org@safeher.demo` | `SafeHerOrg2026` |
-| Organisation (Demo: Meskerem Health) | `clinic@safeher.demo` | `SafeHerOrg2026` |
+| Survivor | `demo@safeher.demo` (second survivor: `demo2@safeher.demo`) | `SafeHerDemo2026` |
+| Organisation — Demo Tesfa Legal Aid / Demo Meskerem Health | `org@safeher.demo` / `clinic@safeher.demo` | `SafeHerOrg2026` |
+| Verified responder (volunteer / support worker) | `volunteer@safeher.demo` / `worker@safeher.demo` | `SafeHerResp2026` |
+| Responder applicant (not yet verified) | `applicant@safeher.demo` | `SafeHerResp2026` |
 | Admin | `admin@safeher.demo` | `SafeHerAdmin2026` |
 
-The demo survivor has two contacts: one whose simulated SMS is **delivered**, and one ending in
-`0000` whose simulated SMS **fails** — so the honest status display can be demonstrated.
-
-### Suggested demo path
-1. Sign in as the survivor → **Emergency SOS** → tap SOS three times → watch the countdown, then
-   per-contact statuses move Queued → Accepted → Delivered / Failed (labelled *Simulated*).
-2. **Feature-phone demo** → Dial → `1` (English) → `1` → `1` to trigger an alert by USSD.
-3. **My reports → New report** (try *Anonymous*) → note the reference code and one-time access key.
-4. **Support services** → a demo organisation → *Request a referral* → review exactly what is shared → consent.
-5. Sign in as `org@safeher.demo` → open the case → Accept / add a note → the survivor sees it.
-6. Sign in as admin → analytics, verification, reports (viewing content requires a reason and is audited) → Audit log.
+### 5-minute demo path
+1. Landing → **Report anonymously** (no account) → keep the code and key → **Track a report**.
+2. Sign in as the survivor → **Settings**: turn on *verified responder assistance* → **Emergency SOS**: tick location, type an area, tap SOS 3× → watch honest per-contact statuses (*Simulated*).
+3. In another browser, sign in as `volunteer@safeher.demo` → **Responder portal** → accept the request → the survivor sees who is helping.
+4. Survivor → **Support services** → a demo organisation → referral preview → consent → `org@safeher.demo` accepts and adds a note.
+5. **Feature-phone demo** → USSD, SMS and IVR tabs.
+6. Admin → responder verification, call-back queue, reports (reason-gated), audit log, system health.
 
 ## Commands
-| Where | Command | What |
+| Where | Command | Purpose |
 |---|---|---|
-| backend | `npm run dev` | API with reload |
-| backend | `npm test` | 41 integration tests against `TEST_DATABASE_URL` (must end in `_test`; it is emptied) |
-| backend | `npm run typecheck` / `npm run build` | type-check / compile to `dist/` |
-| backend | `npm run db:seed` | (re)seed fictional data — idempotent |
-| frontend | `npm run dev` | dev server |
-| frontend | `npm test` | 16 unit tests (i18n completeness, SOS gestures, voice matching, demo labels, quick exit) |
-| frontend | `npm run build` | type-check + production build (enables the service worker) |
+| backend | `npm run dev` / `npm run build && npm start` | develop / production |
+| backend | `npm test` | 69 integration tests (empties the `_test` DB only) |
+| backend | `npm run typecheck` | types |
+| backend | `npx prisma migrate deploy` · `npm run db:seed` | migrate / seed |
+| frontend | `npm run dev` · `npm run build` · `npm test` | develop / build / 16 unit tests |
+| e2e | `npm install && npm test` | scenarios A–G (both servers running) |
 
-## Configuration
-All configuration is environment-based; see [`.env.example`](.env.example). The server refuses to
-start with missing/weak secrets. Secrets never reach the frontend.
+## Documentation
+[Initial audit](docs/audit/INITIAL_AUDIT.md) · [Error tracker](docs/audit/ERROR_TRACKER.md) · [Architecture](docs/architecture/overview.md) · [API](docs/api/endpoints.md) · [Security review](docs/security/SECURITY_REVIEW.md) · [Privacy model](docs/security/PRIVACY_MODEL.md) · [Threat model](docs/security/THREAT_MODEL.md) · [Testing](docs/testing/testing.md) · [Deployment](docs/deployment/DEPLOYMENT.md) · [Integrations](docs/integrations/INTEGRATION_STATUS.md) · [Limitations](docs/limitations/PLATFORM_LIMITATIONS.md) · [Mobile](mobile/README.md)
 
-## Deployment (outline)
-1. MySQL 8 managed instance; set `DATABASE_URL`; run `npx prisma migrate deploy` then (optionally) the seed **only for demos**.
-2. Backend: `npm ci && npm run build && npm start` behind HTTPS (reverse proxy such as Nginx/Caddy). Set `NODE_ENV=production`, `COOKIE_SECURE=true`, `TRUST_PROXY=true`, `ENABLE_SIMULATOR=false`, real secrets, `FRONTEND_ORIGIN` and `PUBLIC_APP_URL`.
-3. Frontend: `npm ci && npm run build`; serve `frontend/dist` from the **same origin** as the API (e.g. proxy `/api` and `/socket.io` to the backend) so the SameSite=Strict session cookie works. Serve `index.html` for unknown paths (SPA fallback).
-4. Persist `AUDIO_STORAGE_DIR` on encrypted storage (or replace `SecureStorage` with an S3-compatible adapter) and back up `DATA_ENCRYPTION_KEY` securely — losing it makes encrypted fields unrecoverable.
-5. Configure gateway callbacks (below) with the `X-Gateway-Key` header.
-
-## External integrations — what is needed to go live
-| Integration | Status | Needed |
-|---|---|---|
-| SMS (alerts, verification codes, SMS keywords) | Adapter for Africa’s Talking written, **untested live**; simulator active | Account, funded wallet, approved sender ID for Ethiopia, set `SMS_PROVIDER=africastalking`, `AT_*`; configure delivery-report URL `POST /api/gateways/sms/delivery` and inbound URL `POST /api/gateways/sms/inbound` with header `X-Gateway-Key` |
-| USSD | Endpoint `POST /api/gateways/ussd` (aggregator convention: `sessionId, serviceCode, phoneNumber, text` → `CON`/`END`), **no shortcode** | Shortcode from Ethio telecom / Safaricom Ethiopia via an aggregator; partnership agreement |
-| Push to contacts | FCM HTTP v1 adapter, untested live | Firebase project, service account (OAuth token), contact app; APNs key for iOS |
-| Voice calls to contacts | Simulated only | Voice provider (e.g. Africa’s Talking Voice) adapter |
-| AI assistant | Curated (default). Claude adapter (`AI_PROVIDER=anthropic`, model `claude-opus-5-5`) | `ANTHROPIC_API_KEY`; data-processing review before sending survivor text to any AI provider |
-| Maps | Tracking page links to OpenStreetMap; no tiles embedded | Optional map tile provider |
-| Verified organisations | Only fictional demo records exist | Partnership + due-diligence process; admins verify real records |
-
-## Known limitations (honest list)
-- Websites cannot listen in the background or detect power-button presses; voice activation works only while the page is open and is browser-dependent (best in Chrome/Edge; Amharic/Oromo/Tigrinya recognition is limited).
-- Offline mode gives safety information only; alerts, location and referrals need a connection (the UI says so and offers 991/907 and SMS HELP).
-- Translations for Amharic, Afaan Oromoo and Tigrinya are drafts and must be reviewed by native speakers with GBV expertise before launch.
-- Emergency contacts are not app users yet: push requires a future contact app; the `pushToken` field is in place.
-- Rate limiting uses in-memory stores — use a shared store (e.g. Redis) when running more than one API instance.
-- No penetration test or legal/privacy-law review has been performed yet.
-
-More detail: [`docs/architecture`](docs/architecture/overview.md) · [`docs/api`](docs/api/endpoints.md) · [`docs/security`](docs/security/security-privacy.md) · [`docs/testing`](docs/testing/testing.md)
+## Known limitations before production
+Live telecom and push providers, real verified organisations and responders (with partner vetting), native-speaker review of the translations, KMS-based key management, a shared rate-limit store for multiple instances, a penetration test, a data-protection impact assessment, and device testing with screen readers.

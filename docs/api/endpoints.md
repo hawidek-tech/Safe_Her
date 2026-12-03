@@ -41,7 +41,27 @@ Responses: `{ "success": true, "data": … }` or `{ "success": false, "error": {
 | GET | /admin/audit-logs | admin `audit:read` | paginated |
 | POST | /gateways/ussd | gateway key | form: `phoneNumber, text` → `text/plain` `CON …`/`END …` |
 | POST | /gateways/sms/inbound · /gateways/sms/delivery | gateway key | keywords HELP/SOS/INFO/SERVICES/SAFE/CANCEL (+ እርዳታ, GARGAARSA, ሓገዝ) |
-| POST | /simulator/ussd · /simulator/sms | signed-in, `ENABLE_SIMULATOR` | always uses the caller’s own phone |
+| POST | /simulator/ussd · /simulator/sms · /simulator/ivr | signed-in, `ENABLE_SIMULATOR` (never in production mode) | always uses the caller’s own phone |
+| GET | /system/status | public | mode (demo/production) and which channels are simulated |
+| POST | /public/reports · /public/reports/lookup · /public/reports/withdraw | public (auth limiter) | anonymous reporting without an account; lookup locks after 5 failures |
+| GET | /organizations/facets | public | regions and cities. `/organizations` also accepts `city`, `language` |
+| GET/PUT/DELETE | /safety-plan | survivor | encrypted private plan |
+| POST | /responders/apply | public (auth limiter) | creates an untrusted RESPONDER_APPLICANT |
+| GET/PATCH | /responder/me | any responder role | own profile / service areas |
+| POST | /responder/availability | verified responders | `{available, hours?, lat?, lng?}` |
+| GET | /responder/assignments · /responder/assignments/:id | verified responders | detail only while the caller's assignment is active |
+| POST | /responder/assignments/:id/respond | verified responders | `{decision: ACCEPT|DECLINE}`; 409 if another responder won |
+| PATCH | /responder/assignments/:id/status | verified responders | EN_ROUTE, SUPPORTING, COMPLETED, CANCELLED |
+| GET | /admin/responders · /admin/responders/:id | admin `responders:verify` | paginated; viewing an application is audited |
+| POST | /admin/responders/:id/review | admin `responders:verify` | START_REVIEW, VERIFY_IDENTITY, SET_TRAINING, APPROVE, REJECT, SUSPEND, REVOKE, RENEW + reason |
+| GET | /admin/callbacks · POST /admin/callbacks/:id/reveal · PATCH /admin/callbacks/:id | admin `callbacks:manage` | numbers masked; reveal audited |
+| GET | /admin/system-health | admin | DB latency, integration modes, queues |
+| GET | /org/staff | org staff | own organisation only |
+| POST | /gateways/ivr | gateway key | `{phoneNumber, digits}` → `{say, gather}` |
+
+Admin list endpoints (`users`, `reports`, `referrals`, `emergencies`, `responders`, `callbacks`, `audit-logs`) accept `page` and `pageSize` (≤ 100) and return `{ items, total }`.
+`POST /emergencies` also accepts `requestResponders` and `location.areaLabel` (manual area).
 
 Realtime (Socket.IO, cookie-authenticated): `emergency:update`, `emergency:new`, `referral:new`,
-`referral:update` — payloads carry IDs and statuses only.
+`referral:update`, `responder:offer`, `responder:update`, `responder:application`, `callback:new`. Payloads carry IDs and statuses only.
+Connections are closed when their session is revoked.

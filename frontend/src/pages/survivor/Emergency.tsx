@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  CheckCircle2, Circle, FlaskConical, Info, MapPin, MapPinOff, Mic, MicOff, Phone, Power, Smartphone, Square, Users, XCircle, Zap,
+  CheckCircle2, Circle, FlaskConical, Info, LifeBuoy, MapPin, MapPinOff, Mic, MicOff, Phone, Power, Smartphone, Square, Users, XCircle, Zap,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useEmergency } from '../../contexts/EmergencyContext';
@@ -10,7 +10,8 @@ import { useAsync } from '../../hooks/misc';
 import { useVoiceTrigger } from '../../hooks/useVoiceTrigger';
 import { SOSButton } from '../../components/SOSButton';
 import { AttemptBadge, EmergencyBadge } from '../../components/status';
-import { Alert, Badge, Button, Card, CardTitle, Checkbox, PageHeader, cx } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardTitle, Checkbox, Input, PageHeader, cx } from '../../components/ui';
+import { useIsDemo } from '../../contexts/SystemContext';
 import { ReadAloud } from '../../components/brand';
 import type { EmergencyEvent } from '../../types';
 
@@ -33,7 +34,7 @@ function Timeline({ ev }: { ev: EmergencyEvent }) {
           </div>
           <div className="flex items-center gap-1.5">
             {n.isSimulated && (
-              <Badge tone="saffron" icon={<FlaskConical className="size-3" />}>
+              <Badge tone="rose" icon={<FlaskConical className="size-3" />}>
                 {t('common.simulated')}
               </Badge>
             )}
@@ -42,6 +43,36 @@ function Timeline({ ev }: { ev: EmergencyEvent }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function RespondersPanel({ ev }: { ev: EmergencyEvent }) {
+  const { t } = useI18n();
+  const isDemo = useIsDemo();
+  if (!ev.responderAssist) return null;
+  const { assigned, offered } = ev.responders;
+  return (
+    <Card className="border-plum-200">
+      <CardTitle icon={<LifeBuoy className="size-4" />}>{t('sos.respondersTitle')}</CardTitle>
+      {assigned.length > 0 ? (
+        <ul className="space-y-2">
+          {assigned.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-plum-50 px-4 py-3">
+              <span className="font-semibold">
+                {t('sos.responderAssigned', { name: a.firstName, type: t(`sos.responderType.${a.type}`) })}
+                {a.organization && <span className="font-normal text-ink-soft"> · {t('sos.responderOrg', { org: a.organization })}</span>}
+              </span>
+              <Badge tone="ok">{t(`sos.responderStatus.${a.status}`)}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : offered > 0 ? (
+        <p className="flex items-center gap-2 text-sm text-ink-soft" role="status"><span className="pulse-dot size-2 rounded-full bg-plum-500" />{t('sos.respondersSearching', { count: offered })}</p>
+      ) : (
+        <Alert tone="neutral" title={t('sos.respondersNone')} />
+      )}
+      {isDemo && <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-faint"><FlaskConical className="size-3.5" />{t('sos.respondersDemo')}</p>}
+    </Card>
   );
 }
 
@@ -131,8 +162,8 @@ function VoicePanel() {
   const ready = voice?.enabled && voice.phrase;
   return (
     <Card>
-      <CardTitle icon={<Mic className="size-4" />}>{t('voice.title')}</CardTitle>
-      <p className="mb-4 text-sm text-ink-soft">{t('voice.intro')}</p>
+      <CardTitle icon={<Mic className="size-4" />}>{t('safeword.title')}</CardTitle>
+      <p className="mb-4 text-sm text-ink-soft">{t('safeword.intro')}</p>
       {!v.supported ? (
         <Alert tone="neutral" title={t('voice.unsupported')} />
       ) : !ready ? (
@@ -153,13 +184,17 @@ function VoicePanel() {
         </div>
       )}
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">{t('voice.limits')}</p>
+      <p className="mt-2 text-xs leading-relaxed text-ink-faint">{t('safeword.notInvisible')}</p>
     </Card>
   );
 }
 
 export default function Emergency() {
   const { t, formatDate } = useI18n();
-  const { active, settings, trigger, sending, notice, error, shareLocation, setShareLocation, cancel, resolve, stopLocation } = useEmergency();
+  const {
+    active, settings, trigger, sending, notice, error, shareLocation, setShareLocation, areaLabel, setAreaLabel, requestResponders, setRequestResponders,
+    cancel, resolve, stopLocation,
+  } = useEmergency();
   const contacts = useAsync(() => contactService.list());
   const history = useAsync(() => emergencyService.list(), [active?.status]);
   const activeContacts = contacts.data?.filter((c) => c.isActive) ?? [];
@@ -187,12 +222,14 @@ export default function Emergency() {
                   <p className="text-ink-faint">{t('common.date')}</p>
                   <p className="font-semibold">{formatDate(active.activatedAt)}</p>
                 </div>
-                <div className={cx('rounded-xl p-3 text-sm', active.locationShared ? 'bg-juniper-50' : 'bg-linen')}>
+                <div className={cx('rounded-xl p-3 text-sm', active.locationShared ? 'bg-plum-50' : 'bg-linen')}>
                   <p className="flex items-center gap-1.5 text-ink-faint">
-                    {active.locationShared ? <MapPin className="size-4 text-juniper-600" /> : <MapPinOff className="size-4" />}
+                    {active.locationShared ? <MapPin className="size-4 text-plum-600" /> : <MapPinOff className="size-4" />}
                     {active.locationShared ? t('sos.locationSharing') : t('sos.locationOff')}
                   </p>
                   {active.locationShared && active.shareExpiresAt && <p className="font-semibold">{t('sos.locationSharingUntil', { time: formatDate(active.shareExpiresAt, { timeStyle: 'short' }) })}</p>}
+                  {active.lastLocation?.area && <p className="text-xs text-ink-soft">{t('sos.manualArea', { area: active.lastLocation.area })}</p>}
+                  {active.lastLocation?.isApproximate && <p className="text-xs text-ink-faint">{t('sos.approximate')}</p>}
                   {active.lastLocation?.accuracyM != null && <p className="text-xs text-ink-faint">{t('sos.accuracy', { m: active.lastLocation.accuracyM })}</p>}
                 </div>
               </div>
@@ -234,15 +271,23 @@ export default function Emergency() {
                 </Alert>
               )}
               <SOSButton onActivate={trigger} holdMs={settings?.device.holdToActivateMs} rapidPress={settings?.device.rapidPressEnabled ?? true} disabled={sending} />
-              {mode !== 'NEVER' && (
-                <div className="mt-6 w-full max-w-md rounded-2xl bg-linen p-4">
-                  <Checkbox
-                    label={t('sos.shareLocation')}
-                    hint={locationContacts.length ? t('sos.locationNote') : t('sos.noLocationContacts')}
-                    checked={shareLocation && locationContacts.length > 0}
-                    disabled={!locationContacts.length}
-                    onChange={(e) => setShareLocation(e.target.checked)}
-                  />
+              {(mode !== 'NEVER' || settings?.device.responderAssistEnabled) && (
+                <div className="mt-6 w-full max-w-md space-y-3 rounded-2xl bg-linen p-4">
+                  {mode !== 'NEVER' && (
+                    <Checkbox
+                      label={t('sos.shareLocation')}
+                      hint={locationContacts.length || requestResponders ? t('sos.locationNote') : t('sos.noLocationContacts')}
+                      checked={shareLocation && (locationContacts.length > 0 || requestResponders)}
+                      disabled={!locationContacts.length && !requestResponders}
+                      onChange={(e) => setShareLocation(e.target.checked)}
+                    />
+                  )}
+                  {shareLocation && (
+                    <Input label={t('sos.areaLabel')} hint={t('sos.areaHint')} optional maxLength={120} value={areaLabel} onChange={(e) => setAreaLabel(e.target.value)} autoComplete="off" />
+                  )}
+                  {settings?.device.responderAssistEnabled && (
+                    <Checkbox label={t('sos.requestResponders')} hint={t('sos.requestRespondersHint')} checked={requestResponders} onChange={(e) => setRequestResponders(e.target.checked)} />
+                  )}
                 </div>
               )}
               {active && !isLive && (
@@ -253,6 +298,7 @@ export default function Emergency() {
             </Card>
           )}
 
+          {isLive && active && <RespondersPanel ev={active} />}
           {isLive && active && (
             <Card>
               <CardTitle icon={<Mic className="size-4" />}>{t('audio.title')}</CardTitle>
@@ -271,7 +317,7 @@ export default function Emergency() {
                       <span className="text-ink-faint"> · {t(`sos.trigger.${e.trigger}`)}</span>
                     </span>
                     <span className="flex items-center gap-1.5">
-                      {e.isSimulated && <Badge tone="saffron">{t('common.simulated')}</Badge>}
+                      {e.isSimulated && <Badge tone="rose">{t('common.simulated')}</Badge>}
                       <EmergencyBadge status={e.status} />
                     </span>
                   </li>

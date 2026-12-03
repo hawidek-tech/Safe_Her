@@ -65,9 +65,9 @@ export function SafetyInfo() {
             ['907', t('safety.ambulance')],
             ['939', t('safety.fire')],
           ].map(([n, l]) => (
-            <a key={n} href={`tel:${n}`} className="flex items-center justify-between rounded-2xl border border-line bg-linen px-4 py-3 hover:border-juniper-300">
+            <a key={n} href={`tel:${n}`} className="flex items-center justify-between rounded-2xl border border-line bg-linen px-4 py-3 hover:border-plum-300">
               <span className="font-medium">{l}</span>
-              <span className="flex items-center gap-1.5 font-display text-2xl font-semibold text-juniper-700">
+              <span className="flex items-center gap-1.5 font-display text-2xl font-semibold text-plum-700">
                 <Phone className="size-4" /> {n}
               </span>
             </a>
@@ -79,7 +79,7 @@ export function SafetyInfo() {
       <div className="grid gap-4 md:grid-cols-2">
         {sections.map((s) => (
           <section key={s.title} className={cx('card p-6', s.tone)}>
-            <h2 className="flex items-center gap-2.5 font-sans text-lg font-semibold tracking-normal [&_svg]:size-5 [&_svg]:text-juniper-600">
+            <h2 className="flex items-center gap-2.5 font-sans text-lg font-semibold tracking-normal [&_svg]:size-5 [&_svg]:text-plum-600">
               {s.icon} {s.title}
             </h2>
             <p className="mt-2 leading-relaxed text-ink-soft">{s.body}</p>
@@ -173,22 +173,27 @@ export function Track() {
             <Alert tone="warning" title={t('track.advice')} />
             {data.location ? (
               <div className="rounded-2xl border border-line bg-linen p-4">
-                <p className="text-sm font-semibold text-ink-faint">{t('track.lastSeen')}</p>
-                <p className="mt-1 font-mono text-lg">
-                  {data.location.lat.toFixed(5)}, {data.location.lng.toFixed(5)}
-                </p>
+                <p className="text-sm font-semibold text-ink-faint">{t('track.lastSeen')}{data.location.isApproximate ? ` · ${t('sos.approximate')}` : ''}</p>
+                {data.location.area && <p className="mt-1 font-medium">{t('sos.manualArea', { area: data.location.area })}</p>}
+                {data.location.lat !== null && data.location.lng !== null && (
+                  <p className="mt-1 font-mono text-lg">
+                    {data.location.lat.toFixed(5)}, {data.location.lng.toFixed(5)}
+                  </p>
+                )}
                 <p className="text-sm text-ink-soft">
                   {formatDate(data.location.capturedAt)}
                   {data.location.accuracyM ? ` · ${t('sos.accuracy', { m: data.location.accuracyM })}` : ''}
                 </p>
-                <a
-                  className="mt-3 inline-flex h-11 items-center rounded-xl bg-juniper-700 px-5 font-semibold text-white"
-                  href={`https://www.openstreetmap.org/?mlat=${data.location.lat}&mlon=${data.location.lng}#map=17/${data.location.lat}/${data.location.lng}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  {t('track.openMap')}
-                </a>
+                {data.location.lat !== null && (
+                  <a
+                    className="mt-3 inline-flex h-11 items-center rounded-xl bg-plum-700 px-5 font-semibold text-white"
+                    href={`https://www.openstreetmap.org/?mlat=${data.location.lat}&mlon=${data.location.lng}#map=17/${data.location.lat}/${data.location.lng}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    {t('track.openMap')}
+                  </a>
+                )}
               </div>
             ) : (
               <Alert tone="neutral" title={t('track.noLocation')} />
@@ -208,7 +213,9 @@ export function Track() {
 export function Simulator() {
   const { t } = useI18n();
   const { user } = useAuth();
-  const [tab, setTab] = useState<'ussd' | 'sms'>('ussd');
+  const [tab, setTab] = useState<'ussd' | 'sms' | 'ivr'>('ussd');
+  const [ivrPath, setIvrPath] = useState<string[] | null>(null);
+  const [ivrSay, setIvrSay] = useState<{ say: string; gather: boolean } | null>(null);
   const [path, setPath] = useState<string[]>([]);
   const [screen, setScreen] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
@@ -228,6 +235,20 @@ export function Simulator() {
       setScreen(r.response.replace(/^(CON|END) /, ''));
       setInput('');
       setTimeout(() => inputRef.current?.focus(), 50);
+    } catch (e) {
+      setError(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ivr = async (next: string[]) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await simulatorService.ivr(next.join('*'));
+      setIvrPath(next);
+      setIvrSay(r);
+      setInput('');
     } catch (e) {
       setError(toApiError(e).message);
     } finally {
@@ -264,7 +285,9 @@ export function Simulator() {
               <span className="flex items-center gap-1"><WifiOff className="size-3" /> 2G</span>
             </div>
             <div className="min-h-64 rounded-2xl bg-[#c9d8b6] p-4 font-mono text-[0.9rem] leading-snug text-[#1d2a12]" aria-live="polite">
-              {tab === 'ussd' ? (
+              {tab === 'ivr' ? (
+                ivrSay ? <p className="whitespace-pre-wrap">🔊 {ivrSay.say}</p> : <p>{t('simulator2.ivrIntro')}</p>
+              ) : tab === 'ussd' ? (
                 screen ? (
                   <pre className="whitespace-pre-wrap font-mono">{screen}</pre>
                 ) : (
@@ -286,6 +309,11 @@ export function Simulator() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (tab === 'sms') return sendSms();
+                if (tab === 'ivr') {
+                  if (!ivrPath || !ivrSay?.gather) return ivr([]);
+                  if (input.trim()) return ivr([...ivrPath, input.trim()]);
+                  return;
+                }
                 if (!screen || ended) return ussd([]);
                 if (input.trim()) ussd([...path, input.trim()]);
               }}
@@ -297,12 +325,12 @@ export function Simulator() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 inputMode={tab === 'ussd' ? 'numeric' : 'text'}
-                disabled={tab === 'ussd' && (!screen || ended)}
+                disabled={(tab === 'ussd' && (!screen || ended)) || (tab === 'ivr' && (!ivrSay || !ivrSay.gather))}
                 placeholder={tab === 'ussd' ? '1' : 'HELP'}
-                className="h-11 min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-saffron-400 disabled:opacity-40"
+                className="h-11 min-w-0 flex-1 rounded-xl bg-white/10 px-3 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-rose-400 disabled:opacity-40"
               />
-              <button type="submit" disabled={busy} className="h-11 rounded-xl bg-saffron-400 px-4 font-semibold text-ink disabled:opacity-60">
-                {tab === 'sms' ? t('common.send') : !screen || ended ? t('simulator.dial') : t('simulator.reply')}
+              <button type="submit" disabled={busy} className="h-11 rounded-xl bg-rose-400 px-4 font-semibold text-ink disabled:opacity-60">
+                {tab === 'sms' ? t('common.send') : tab === 'ivr' ? (!ivrSay?.gather ? t('simulator2.call') : t('simulator.reply')) : !screen || ended ? t('simulator.dial') : t('simulator.reply')}
               </button>
             </form>
             {ended && <p className="mt-2 text-center text-xs text-white/60">{t('simulator.end')}</p>}
@@ -310,9 +338,9 @@ export function Simulator() {
         </div>
         <div className="space-y-4">
           <div role="tablist" className="inline-flex rounded-xl border border-line bg-white p-1">
-            {(['ussd', 'sms'] as const).map((k) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError(null); }} className={cx('h-10 rounded-lg px-4 text-sm font-semibold', tab === k ? 'bg-juniper-700 text-white' : 'text-ink-soft')}>
-                {k === 'ussd' ? t('simulator.ussdTab') : t('simulator.smsTab')}
+            {(['ussd', 'sms', 'ivr'] as const).map((k) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError(null); }} className={cx('h-10 rounded-lg px-4 text-sm font-semibold', tab === k ? 'bg-plum-700 text-white' : 'text-ink-soft')}>
+                {k === 'ussd' ? t('simulator.ussdTab') : k === 'sms' ? t('simulator.smsTab') : t('simulator2.ivrTab')}
               </button>
             ))}
           </div>
@@ -321,11 +349,12 @@ export function Simulator() {
             <p className="flex items-center gap-2 font-semibold text-ink"><Smartphone className="size-4" /> USSD / SMS</p>
             <p>{t('about.limits.3')}</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>USSD: 1 → language, 1 → alert contacts, 2 → safety info, 3 → services.</li>
-              <li>SMS: HELP · INFO · SERVICES · SAFE · CANCEL (also እርዳታ / GARGAARSA / ሓገዝ).</li>
+              <li>USSD: language → 1 help · 2 call back · 3 support · 4 anonymous report · 5 report status · 6 safety info.</li>
+              <li>SMS: HELP · CALLBACK · REPORT · STATUS &lt;ref&gt; &lt;pin&gt; · INFO · SERVICES · SAFE · CANCEL (also እርዳታ / GARGAARSA / ሓገዝ).</li>
+              <li>IVR: language → 1 alert contacts · 2 call back · 3 safety information.</li>
               <li>{t('sos.simulatedNote')}</li>
             </ul>
-            <Button variant="outline" size="sm" onClick={() => { setScreen(null); setPath([]); setEnded(false); setSms([]); }}>
+            <Button variant="outline" size="sm" onClick={() => { setScreen(null); setPath([]); setEnded(false); setSms([]); setIvrPath(null); setIvrSay(null); }}>
               {t('common.retry')}
             </Button>
           </div>

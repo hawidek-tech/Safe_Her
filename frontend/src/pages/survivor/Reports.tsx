@@ -24,7 +24,7 @@ export function Reports() {
 
   return (
     <div>
-      <PageHeader title={t('reports.title')} intro={t('reports.intro')} actions={<Link to="/dashboard/reports/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-juniper-700 px-5 font-semibold text-white hover:bg-juniper-800"><FilePlus2 className="size-4" />{t('reports.new')}</Link>} />
+      <PageHeader title={t('reports.title')} intro={t('reports.intro')} actions={<Link to="/dashboard/reports/new" className="inline-flex h-11 items-center gap-2 rounded-xl bg-plum-700 px-5 font-semibold text-white hover:bg-plum-800"><FilePlus2 className="size-4" />{t('reports.new')}</Link>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div>
           {loading && !data && <Spinner />}
@@ -154,7 +154,7 @@ export function NewReport() {
           </div>
           <p className="mt-6 text-sm text-ink-soft">{t('newReport.nextSteps')}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Link to="/dashboard/services" className="inline-flex h-11 items-center rounded-xl bg-juniper-700 px-5 font-semibold text-white">{t('nav.services')}</Link>
+            <Link to="/dashboard/services" className="inline-flex h-11 items-center rounded-xl bg-plum-700 px-5 font-semibold text-white">{t('nav.services')}</Link>
             <Link to="/dashboard/reports" className="inline-flex h-11 items-center rounded-xl border border-line px-5 font-semibold">{t('nav.reports')}</Link>
           </div>
         </Card>
@@ -167,7 +167,7 @@ export function NewReport() {
       <PageHeader title={t('newReport.title')} intro={t('newReport.intro')} actions={<ReadAloud text={`${t('newReport.intro')} ${t('newReport.pressureNote')}`} />} />
       <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Steps">
         {steps.map((s, i) => (
-          <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('rounded-xl border px-3 py-2.5 text-sm font-semibold', i === step ? 'border-juniper-500 bg-juniper-50 text-juniper-800' : i < step ? 'border-line bg-white text-ok' : 'border-line bg-white text-ink-faint')}>
+          <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('rounded-xl border px-3 py-2.5 text-sm font-semibold', i === step ? 'border-plum-500 bg-plum-50 text-plum-800' : i < step ? 'border-line bg-white text-ok' : 'border-line bg-white text-ink-faint')}>
             <span className="mr-1.5">{i + 1}.</span>
             {s}
           </li>
@@ -211,17 +211,17 @@ export function NewReport() {
           {step === 2 && (
             <>
               <div className="rounded-2xl bg-linen p-5">
-                <h2 className="mb-3 flex items-center gap-2 font-sans text-base font-semibold tracking-normal"><Lock className="size-4 text-juniper-600" />{t('newReport.consentTitle')}</h2>
+                <h2 className="mb-3 flex items-center gap-2 font-sans text-base font-semibold tracking-normal"><Lock className="size-4 text-plum-600" />{t('newReport.consentTitle')}</h2>
                 <ul className="space-y-2.5 text-sm leading-relaxed text-ink-soft">
                   {['consent1', 'consent2', 'consent3', 'consent4'].map((k) => (
-                    <li key={k} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-juniper-600" />{t(`newReport.${k}`)}</li>
+                    <li key={k} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-plum-600" />{t(`newReport.${k}`)}</li>
                   ))}
                 </ul>
                 <ReadAloud className="-ml-2 mt-2" text={['consent1', 'consent2', 'consent3', 'consent4'].map((k) => t(`newReport.${k}`)).join(' ')} />
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
-                {category && <Badge tone="juniper">{t(`reports.category.${category}`)}</Badge>}
-                <Badge tone={anonymous ? 'saffron' : 'neutral'}>{anonymous ? t('newReport.anonymous') : t('newReport.linked')}</Badge>
+                {category && <Badge tone="plum">{t(`reports.category.${category}`)}</Badge>}
+                <Badge tone={anonymous ? 'rose' : 'neutral'}>{anonymous ? t('newReport.anonymous') : t('newReport.linked')}</Badge>
               </div>
               <Checkbox label={t('newReport.consentCheck')} {...register('consent')} error={formState.errors.consent?.message} />
             </>

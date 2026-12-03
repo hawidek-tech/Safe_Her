@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity, BookHeart, Building2, ClipboardList, FileText, HeartHandshake, Home, Inbox, LayoutDashboard, LogOut, Menu,
-  MessageCircleHeart, ScrollText, Settings, ShieldAlert, Siren, Smartphone, UserCog, Users, X,
+  Activity, BookHeart, Building2, ClipboardList, FileText, HeartHandshake, HeartPulse, Home, Inbox, LayoutDashboard, LifeBuoy, LogOut, MapPinned, Menu,
+  MessageCircleHeart, NotebookPen, PhoneIncoming, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, Smartphone, UserCog, Users, Wifi, X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
 import { LanguageSwitcher, Logo, OfflineBanner, QuickExitButton, TranslationNote } from '../components/brand';
 import { Badge, cx } from '../components/ui';
 import { disconnectRealtime } from '../hooks/misc';
+import { DemoBanner } from '../contexts/SystemContext';
 import type { Role } from '../types';
 
 interface Item {
@@ -26,8 +27,11 @@ const NAV: Record<Role, Item[]> = {
     { to: '/dashboard/reports', key: 'nav.reports', icon: <FileText /> },
     { to: '/dashboard/services', key: 'nav.services', icon: <HeartHandshake /> },
     { to: '/dashboard/referrals', key: 'nav.referrals', icon: <ClipboardList /> },
+    { to: '/dashboard/safety-plan', key: 'nav.safetyPlan', icon: <NotebookPen /> },
+    { to: '/dashboard/nearby', key: 'nav.nearby', icon: <MapPinned /> },
     { to: '/dashboard/assistant', key: 'nav.assistant', icon: <MessageCircleHeart /> },
     { to: '/safety', key: 'nav.offline', icon: <BookHeart /> },
+    { to: '/digital-safety', key: 'nav.digitalSafety', icon: <Wifi /> },
     { to: '/simulator', key: 'nav.simulator', icon: <Smartphone /> },
     { to: '/dashboard/settings', key: 'nav.settings', icon: <Settings /> },
   ],
@@ -42,9 +46,15 @@ const NAV: Record<Role, Item[]> = {
     { to: '/admin/organizations', key: 'nav.adminOrgs', icon: <Building2 /> },
     { to: '/admin/referrals', key: 'nav.adminReferrals', icon: <ClipboardList /> },
     { to: '/admin/reports', key: 'nav.adminReports', icon: <ShieldAlert /> },
+    { to: '/admin/responders', key: 'nav.adminResponders', icon: <ShieldCheck /> },
     { to: '/admin/emergencies', key: 'nav.adminEmergencies', icon: <Activity /> },
+    { to: '/admin/callbacks', key: 'nav.adminCallbacks', icon: <PhoneIncoming /> },
     { to: '/admin/audit-logs', key: 'nav.adminAudit', icon: <ScrollText /> },
+    { to: '/admin/system', key: 'nav.adminSystem', icon: <HeartPulse /> },
   ],
+  RESPONDER_APPLICANT: [{ to: '/responder', key: 'nav.responderPortal', icon: <LifeBuoy />, end: true }],
+  VERIFIED_VOLUNTEER: [{ to: '/responder', key: 'nav.responderPortal', icon: <LifeBuoy />, end: true }],
+  SUPPORT_WORKER: [{ to: '/responder', key: 'nav.responderPortal', icon: <LifeBuoy />, end: true }],
 };
 
 export default function DashboardLayout() {
@@ -75,7 +85,7 @@ export default function DashboardLayout() {
           className={({ isActive }) =>
             cx(
               'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.93rem] font-medium transition-colors [&_svg]:size-[1.15rem]',
-              isActive ? 'bg-juniper-700 text-white' : 'text-ink-soft hover:bg-sand hover:text-ink',
+              isActive ? 'bg-plum-700 text-white' : 'text-ink-soft hover:bg-sand hover:text-ink',
               i.to === '/dashboard/emergency' && 'text-ember-600',
             )
           }
@@ -87,7 +97,8 @@ export default function DashboardLayout() {
     </nav>
   );
 
-  const roleLabel = user.role === 'ADMIN' ? 'Admin' : user.role === 'ORG_STAFF' ? user.organization?.name : null;
+  const roleLabel =
+    user.role === 'ADMIN' ? 'Admin' : user.role === 'ORG_STAFF' ? user.organization?.name : user.role === 'SURVIVOR' ? null : t('responder.portalTitle');
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr]">
@@ -102,7 +113,7 @@ export default function DashboardLayout() {
         </div>
         {roleLabel && (
           <div className="mx-2 mt-4">
-            <Badge tone="juniper">{roleLabel}</Badge>
+            <Badge tone="plum">{roleLabel}</Badge>
           </div>
         )}
         <div className="mt-6 flex-1 overflow-y-auto">{NavList}</div>
@@ -115,6 +126,7 @@ export default function DashboardLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-col">
+        <DemoBanner />
         <OfflineBanner />
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-linen/90 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-2 lg:hidden">

@@ -76,4 +76,10 @@ export function useAuth() {
 }
 
 export const homeFor = (role?: string) =>
-  role === 'ADMIN' ? '/admin/dashboard' : role === 'ORG_STAFF' ? '/organization/dashboard' : '/dashboard';
+  role === 'ADMIN'
+    ? '/admin/dashboard'
+    : role === 'ORG_STAFF'
+      ? '/organization/dashboard'
+      : role === 'RESPONDER_APPLICANT' || role === 'VERIFIED_VOLUNTEER' || role === 'SUPPORT_WORKER'
+        ? '/responder'
+        : '/dashboard';

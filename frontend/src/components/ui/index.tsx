@@ -7,10 +7,10 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 // ---------------- Button ----------------
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft' | 'outline';
 const variants: Record<Variant, string> = {
-  primary: 'bg-juniper-700 text-white hover:bg-juniper-800 shadow-sm',
-  secondary: 'bg-saffron-400 text-ink hover:bg-saffron-500',
-  soft: 'bg-juniper-50 text-juniper-800 hover:bg-juniper-100',
-  outline: 'border border-line bg-white text-ink hover:border-juniper-300 hover:bg-juniper-50',
+  primary: 'bg-plum-700 text-white hover:bg-plum-800 shadow-sm',
+  secondary: 'bg-rose-400 text-ink hover:bg-rose-500',
+  soft: 'bg-plum-50 text-plum-800 hover:bg-plum-100',
+  outline: 'border border-line bg-white text-ink hover:border-plum-300 hover:bg-plum-50',
   ghost: 'text-ink-soft hover:bg-sand hover:text-ink',
   danger: 'bg-ember-600 text-white hover:bg-ember-700 shadow-sm',
 };
@@ -62,7 +62,7 @@ export function CardTitle({ children, icon, action }: { children: ReactNode; ico
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2.5 font-sans text-base font-semibold tracking-normal text-ink">
-        {icon && <span className="grid size-8 place-items-center rounded-lg bg-juniper-50 text-juniper-700">{icon}</span>}
+        {icon && <span className="grid size-8 place-items-center rounded-lg bg-plum-50 text-plum-700">{icon}</span>}
         {children}
       </h2>
       {action}
@@ -101,7 +101,7 @@ function FieldShell({ id, label, hint, error, optional, children }: FieldWrap & 
 }
 const inputCls =
   'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[0.95rem] text-ink placeholder:text-ink-faint/70 ' +
-  'transition-colors focus:border-juniper-500 focus:outline-none focus:ring-4 focus:ring-juniper-100 aria-[invalid=true]:border-ember-500';
+  'transition-colors focus:border-plum-500 focus:outline-none focus:ring-4 focus:ring-plum-100 aria-[invalid=true]:border-ember-500';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & FieldWrap & { trailing?: ReactNode }>(function Input(
   { label, hint, error, optional, trailing, id: idProp, className, ...rest },
@@ -173,7 +173,7 @@ export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInp
             id={id}
             type="checkbox"
             aria-invalid={!!error}
-            className="mt-0.5 size-5 shrink-0 cursor-pointer rounded-md border-line accent-juniper-700"
+            className="mt-0.5 size-5 shrink-0 cursor-pointer rounded-md border-line accent-plum-700"
             {...rest}
           />
           <span>
@@ -211,7 +211,7 @@ export function Toggle({ checked, onChange, label, hint, disabled, id: idProp }:
         onClick={() => onChange(!checked)}
         className={cx(
           'relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50',
-          checked ? 'bg-juniper-600' : 'bg-line',
+          checked ? 'bg-plum-600' : 'bg-line',
         )}
       >
         <span className={cx('inline-block size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-6' : 'translate-x-1')} />
@@ -225,11 +225,11 @@ export function RadioCard({ name, value, checked, onChange, title, hint, icon }:
     <label
       className={cx(
         'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
-        checked ? 'border-juniper-500 bg-juniper-50 ring-2 ring-juniper-100' : 'border-line bg-white hover:border-juniper-300',
+        checked ? 'border-plum-500 bg-plum-50 ring-2 ring-plum-100' : 'border-line bg-white hover:border-plum-300',
       )}
     >
-      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} className="mt-1 size-4 accent-juniper-700" />
-      {icon && <span className="text-juniper-700">{icon}</span>}
+      <input type="radio" name={name} value={value} checked={checked} onChange={() => onChange(value)} className="mt-1 size-4 accent-plum-700" />
+      {icon && <span className="text-plum-700">{icon}</span>}
       <span>
         <span className="block font-semibold text-ink">{title}</span>
         {hint && <span className="mt-0.5 block text-sm text-ink-soft">{hint}</span>}
@@ -261,12 +261,12 @@ export function Alert({ tone = 'info', title, children, className, role }: { ton
 
 const badgeTones = {
   neutral: 'bg-sand text-ink-soft',
-  juniper: 'bg-juniper-50 text-juniper-800',
+  plum: 'bg-plum-50 text-plum-800',
   ok: 'bg-ok-bg text-ok',
   warn: 'bg-warn-bg text-warn',
   danger: 'bg-ember-50 text-ember-700',
   info: 'bg-info-bg text-info',
-  saffron: 'bg-saffron-50 text-saffron-700',
+  rose: 'bg-rose-50 text-rose-700',
 };
 export function Badge({ tone = 'neutral', children, icon, className }: { tone?: keyof typeof badgeTones; children: ReactNode; icon?: ReactNode; className?: string }) {
   return (
@@ -290,7 +290,7 @@ export function Spinner({ label }: { label?: string }) {
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-white/60 px-6 py-10 text-center">
-      {icon && <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-juniper-50 text-juniper-600">{icon}</div>}
+      {icon && <div className="mb-3 grid size-12 place-items-center rounded-2xl bg-plum-50 text-plum-600">{icon}</div>}
       <p className="font-semibold text-ink">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-ink-soft">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
@@ -369,8 +369,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   );
 }
 
-export function Stat({ label, value, icon, tone = 'juniper', hint }: { label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: 'juniper' | 'ember' | 'saffron' | 'info'; hint?: ReactNode }) {
-  const tones = { juniper: 'bg-juniper-50 text-juniper-700', ember: 'bg-ember-50 text-ember-600', saffron: 'bg-saffron-50 text-saffron-700', info: 'bg-info-bg text-info' };
+export function Stat({ label, value, icon, tone = 'plum', hint }: { label: ReactNode; value: ReactNode; icon?: ReactNode; tone?: 'plum' | 'ember' | 'rose' | 'info'; hint?: ReactNode }) {
+  const tones = { plum: 'bg-plum-50 text-plum-700', ember: 'bg-ember-50 text-ember-600', rose: 'bg-rose-50 text-rose-700', info: 'bg-info-bg text-info' };
   return (
     <div className="card flex items-start gap-4 p-5">
       {icon && <span className={cx('grid size-11 shrink-0 place-items-center rounded-xl', tones[tone])}>{icon}</span>}

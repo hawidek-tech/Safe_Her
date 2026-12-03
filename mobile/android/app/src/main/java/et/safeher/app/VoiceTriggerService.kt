@@ -30,6 +30,8 @@ import androidx.core.app.ServiceCompat
  * On match, it calls the SafeHer API (POST /api/emergencies { trigger: "VOICE" }) using the user's
  * session token from encrypted storage — see ApiClient (not included).
  *
+ * Requires app-provided helpers not included here: SosDispatcher (POST /api/emergencies with the
+ * user's session from EncryptedSharedPreferences), R.drawable.ic_shield.
  * Reference source — NOT compiled in this repository.
  */
 class VoiceTriggerService : Service() {
@@ -59,9 +61,9 @@ class VoiceTriggerService : Service() {
         }
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
-                override fun onResults(results: Bundle) = check(results)
-                override fun onPartialResults(partial: Bundle) = check(partial)
-                override fun onError(error: Int) = restart()
+                override fun onResults(results: Bundle) = inspectResults(results)
+                override fun onPartialResults(partial: Bundle) = inspectResults(partial)
+                override fun onError(error: Int) = restartWithBackoff()
                 override fun onEndOfSpeech() {}
                 override fun onReadyForSpeech(p: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -78,7 +80,7 @@ class VoiceTriggerService : Service() {
         }
     }
 
-    private fun check(bundle: Bundle) {
+    private fun inspectResults(bundle: Bundle) {
         val heard = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         if (heard.any { it.lowercase().contains(phrase) }) {
             recognizer?.destroy()
@@ -87,9 +89,18 @@ class VoiceTriggerService : Service() {
         }
     }
 
-    private fun restart() {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var failures = 0
+
+    /** Avoids a tight restart loop (battery drain) when recognition keeps failing; gives up after 5 tries. */
+    private fun restartWithBackoff() {
         recognizer?.destroy()
-        startListening()
+        failures += 1
+        if (failures > 5) {
+            stopSelf()
+            return
+        }
+        handler.postDelayed({ startListening() }, 1000L * failures)
     }
 
     private fun buildNotification(): Notification {

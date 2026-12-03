@@ -18,18 +18,18 @@ export function About() {
           <ul className="space-y-3">
             {principles.map((p) => (
               <li key={p} className="flex gap-3">
-                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-juniper-600" aria-hidden />
+                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-plum-600" aria-hidden />
                 <span>{p}</span>
               </li>
             ))}
           </ul>
         </section>
-        <section className="card border-saffron-100 bg-saffron-50/60 p-6">
+        <section className="card border-rose-100 bg-rose-50/60 p-6">
           <h2 className="mb-4 text-2xl font-semibold">{t('about.limitsTitle')}</h2>
           <ul className="space-y-3">
             {limits.map((p) => (
               <li key={p} className="flex gap-3">
-                <AlertCircle className="mt-0.5 size-5 shrink-0 text-saffron-700" aria-hidden />
+                <AlertCircle className="mt-0.5 size-5 shrink-0 text-rose-700" aria-hidden />
                 <span className="text-ink-soft">{p}</span>
               </li>
             ))}
@@ -64,10 +64,10 @@ export function NotFound() {
   const { t } = useI18n();
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
-      <Compass className="size-12 text-juniper-500" aria-hidden />
+      <Compass className="size-12 text-plum-500" aria-hidden />
       <h1 className="mt-4 text-3xl font-semibold">{t('errors.notFound')}</h1>
       <p className="mt-2 text-ink-soft">{t('errors.notFoundBody')}</p>
-      <Link to="/" className="mt-6 inline-flex h-11 items-center rounded-xl bg-juniper-700 px-5 font-semibold text-white">
+      <Link to="/" className="mt-6 inline-flex h-11 items-center rounded-xl bg-plum-700 px-5 font-semibold text-white">
         {t('nav.home')}
       </Link>
     </div>

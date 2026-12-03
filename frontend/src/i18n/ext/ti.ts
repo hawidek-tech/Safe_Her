@@ -63,6 +63,12 @@ const tiExt: ExtDict = {
     testNotMatched: 'ገና ኣይተለለየን። ብንጹር ተዛረቡ፣ ወይ ካልእ ሓረግ ምረጹ።',
     safeguards: 'ሓለዋታት፦ እንተወሓደ ክልተ ቃላት · ዝርአ ምልክት ማይክሮፎን · ልሙድ ቆጸራ ምስራዝ · ዋላ ሓደ ቅዳሕ ኣይዕቀብን።',
     notInvisible: 'ዘይርአ ኣይኮነን፦ ስልክኹም ምልክት ማይክሮፎን ከርኢ ይኽእል፤ ንጥፈት ኔትወርክ ወይ መፍለጢታት ኣጠቓቕማ ክገልጹ ይኽእሉ።',
+    errEmpty: 'SafeWordኩም ኣእትዉ — እንተወሓደ ክልተ ቃላት።',
+    errOneWord: 'SafeWordኩም ብኣጋጣሚ ከይለዓል እንተወሓደ ክልተ ቃላት ተጠቐሙ።',
+    errTooLong: 'SafeWordኩም ብዝበዝሐ 60 ፊደላት ክኸውን ይኽእል (ሕጂ {{n}})።',
+    counter: '{{n}} / 60 ፊደላት', savePhrase: 'SafeWord ዓቅብ', removePhrase: 'SafeWord ኣልግስ',
+    needPhrase: 'ምጅማር ብድምጺ ቅድሚ ምብራህኩም እንተወሓደ ክልተ ቃላት ዘለዎ SafeWord ዓቅቡ።',
+    phraseSaved: 'SafeWord ተዓቂቡ።', phraseRemoved: 'SafeWord ተኣልዩ። ምጅማር ብድምጺ ጠፊኡ።', unsaved: 'ዘይተዓቀበ ለውጢ SafeWord ኣሎ።',
   },
   safetyPlan: {
     title: 'መደብ ድሕንነተይ', intro: 'ድሕንነትኩም ንምሕላው ወይ ብቕልጡፍ ንምውጻእ እንተድኣ ኣድልዩ እትገብርዎ ብሕታዊ መደብ። ንስኹም ጥራይ ትርእይዎ፤ ብምስጢር ይዕቀብ።',

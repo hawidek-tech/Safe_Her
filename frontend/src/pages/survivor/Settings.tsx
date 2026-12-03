@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Accessibility, FlaskConical, KeyRound, Mic, Play, ShieldAlert, Siren, Trash2, User as UserIcon } from 'lucide-react';
 import { LANGUAGES, useI18n, type Lang } from '../../i18n';
@@ -6,7 +6,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useEmergency } from '../../contexts/EmergencyContext';
 import { usePrefs } from '../../contexts/PreferencesContext';
 import { authService, emergencyService, settingsService } from '../../services';
-import { toApiError } from '../../services/api';
+import { apiErrorMessage } from '../../services/api';
+import { SafeWordSettings } from '../../components/SafeWordSettings';
 import { useAsync } from '../../hooks/misc';
 import { getRecognitionCtor } from '../../hooks/useSpeech';
 import { useVoiceTrigger } from '../../hooks/useVoiceTrigger';
@@ -44,14 +45,10 @@ export default function Settings() {
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [name, setName] = useState(user?.displayName ?? '');
   const [phone, setPhone] = useState('');
-  const [phrase, setPhrase] = useState(settings?.voice.phrase ?? '');
   const [pw, setPw] = useState({ current: '', next: '' });
   const [del, setDel] = useState({ password: '', confirm: '' });
   const consents = useAsync(() => authService.consents());
   const audio = useAsync(() => emergencyService.listAudio());
-  useEffect(() => {
-    if (settings) setPhrase(settings.voice.phrase ?? '');
-  }, [settings?.voice.phrase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flash = (tone: 'success' | 'danger', text: string) => {
     setMsg({ tone, text });
@@ -62,7 +59,7 @@ export default function Settings() {
       await fn();
       flash('success', ok);
     } catch (e) {
-      flash('danger', toApiError(e).message);
+      flash('danger', apiErrorMessage(e, t('common.error')));
     }
   };
   const device = (p: Partial<S['device']>) =>
@@ -70,12 +67,6 @@ export default function Settings() {
       setSettings(await settingsService.updateDevice(p));
       consents.reload();
     });
-  const voice = (p: Parameters<typeof settingsService.updateVoice>[0]) =>
-    run(async () => {
-      setSettings(await settingsService.updateVoice(p));
-      consents.reload();
-    });
-
   const a11y = (p: Partial<typeof prefs>) => {
     updatePrefs(p);
     settingsService.updateDevice(p).then(setSettings).catch(() => undefined);
@@ -144,19 +135,9 @@ export default function Settings() {
           <div className="space-y-4">
             <p className="text-sm text-ink-soft">{t('safeword.intro')}</p>
             {!getRecognitionCtor() && <Alert tone="warning" title={t('voice.unsupported')} />}
-            <Input label={t('voice.phrase')} hint={t('voice.phraseHint')} value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" />
-            <Select label={t('voice.language')} value={settings.voice.language} onChange={(e) => voice({ language: e.target.value })}>
-              {LANGUAGES.map((l) => <option key={l.speech} value={l.speech}>{l.native}</option>)}
-            </Select>
-            <p className="text-xs text-ink-faint">{t('voice.amharicNote')}</p>
-            <Toggle
-              label={t('voice.enable')}
-              checked={settings.voice.enabled}
-              disabled={!phrase.trim() && !settings.voice.phrase}
-              onChange={(v) => voice({ enabled: v, ...(phrase.trim() !== (settings.voice.phrase ?? '') ? { phrase: phrase.trim() } : {}) })}
-            />
-            <Button variant="outline" onClick={() => voice({ phrase: phrase.trim() })} disabled={phrase.trim() === (settings.voice.phrase ?? '')}>{t('common.save')}</Button>
-            <SafeWordTest phrase={settings.voice.phrase ?? ''} lang={settings.voice.language} />
+            <SafeWordSettings voice={settings.voice} onUpdate={async (patch) => { setSettings(await settingsService.updateVoice(patch)); consents.reload(); }}>
+              <SafeWordTest phrase={settings.voice.phrase ?? ''} lang={settings.voice.language} />
+            </SafeWordSettings>
             <p className="text-xs leading-relaxed text-ink-faint">{t('safeword.safeguards')}</p>
             <p className="text-xs leading-relaxed text-ink-faint">{t('voice.limits')}</p>
             <p className="text-xs leading-relaxed text-ink-faint">{t('safeword.notInvisible')}</p>

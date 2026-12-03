@@ -1,4 +1,5 @@
 import { prisma } from '../db/prisma.js';
+import { ApiError } from '../utils/http.js';
 import { decryptOpt, encrypt } from '../utils/crypto.js';
 import { recordConsent } from './consent.service.js';
 import { notificationProviders } from './notification.service.js';
@@ -47,22 +48,37 @@ export async function updateDeviceSettings(userId: string, data: DeviceSettingsI
   return getSettings(userId);
 }
 
+/**
+ * Each field is updated independently: saving a phrase, changing the language and toggling
+ * activation never change each other — except that removing the phrase also turns activation
+ * off, because there is nothing left to listen for.
+ * The phrase arrives already validated and normalised (voiceSettingsSchema) and is stored
+ * encrypted (AES-256-GCM); it is lower-cased because matching is case-insensitive.
+ */
 export async function updateVoiceSettings(
   userId: string,
   data: { enabled?: boolean; phrase?: string; language?: string; microphoneGranted?: boolean },
 ) {
   const before = await prisma.voiceTriggerSettings.upsert({ where: { userId }, create: { userId }, update: {} });
+  const removingPhrase = data.phrase === '';
+  const hasPhraseAfter = data.phrase !== undefined ? !removingPhrase : !!before.phraseEnc;
+  if (data.enabled === true && !hasPhraseAfter) {
+    throw ApiError.badRequest('Some fields need attention', [
+      { path: 'enabled', message: 'Save a SafeWord of at least two words before turning on voice activation' },
+    ]);
+  }
+  const enabled = removingPhrase ? false : data.enabled;
   await prisma.voiceTriggerSettings.update({
     where: { userId },
     data: {
-      enabled: data.enabled,
+      enabled,
       language: data.language,
       microphoneGranted: data.microphoneGranted,
-      ...(data.phrase !== undefined ? { phraseEnc: data.phrase ? encrypt(data.phrase.trim().toLowerCase()) : null } : {}),
+      ...(data.phrase !== undefined ? { phraseEnc: removingPhrase ? null : encrypt(data.phrase.toLowerCase()) } : {}),
     },
   });
-  if (data.enabled !== undefined && data.enabled !== before.enabled) {
-    await recordConsent(userId, 'VOICE_ACTIVATION', data.enabled);
+  if (enabled !== undefined && enabled !== before.enabled) {
+    await recordConsent(userId, 'VOICE_ACTIVATION', enabled);
   }
   return getSettings(userId);
 }

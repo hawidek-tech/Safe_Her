@@ -78,3 +78,19 @@ export async function patch<T>(url: string, body?: unknown): Promise<T> {
 export async function del<T>(url: string): Promise<T> {
   return (await api.delete(url)).data.data as T;
 }
+
+/**
+ * Human-readable message for an API error: the specific validation messages from the server
+ * when present (instead of the generic "Some fields need attention"), otherwise its message.
+ */
+export function apiErrorMessage(e: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  const err = toApiError(e);
+  if (err.details?.length) return err.details.map((d) => d.message).join(' ');
+  if (err.code === 'NETWORK' || err.code === 'UNKNOWN') return fallback;
+  return err.message;
+}
+
+/** Validation message for one field from a server error, if any. */
+export function fieldError(e: unknown, path: string): string | undefined {
+  return toApiError(e).details?.find((d) => d.path === path)?.message;
+}

@@ -80,17 +80,34 @@ export const deviceSettingsSchema = z.object({
   readAloud: z.boolean().optional(),
   responderAssistEnabled: z.boolean().optional(),
 });
-export const voiceSettingsSchema = z.object({
-  enabled: z.boolean().optional(),
-  phrase: z
-    .string()
-    .trim()
-    .max(60)
-    .refine((v) => v === '' || v.split(/\s+/).length >= 2, 'Use at least two words so it is not triggered by accident')
-    .optional(),
-  language: z.enum(['en-US', 'am-ET', 'om-ET', 'ti-ET']).optional(),
-  microphoneGranted: z.boolean().optional(),
-});
+/** SafeWord rules (mirrored in frontend/src/utils/safeword.ts). */
+export const SAFEWORD_MAX_LENGTH = 60;
+export const SAFEWORD_MIN_WORDS = 2;
+export const SAFEWORD_LANGUAGES = ['en-US', 'am-ET', 'om-ET', 'ti-ET'] as const;
+/** Leading/trailing spaces removed, any run of whitespace collapsed to one space. */
+export const normalizeSafeWord = (v: string) => v.trim().replace(/\s+/g, ' ');
+
+export const voiceSettingsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    // '' clears the saved phrase. Otherwise: >= 2 words and <= 60 characters AFTER normalisation.
+    phrase: z
+      .string()
+      .transform(normalizeSafeWord)
+      .pipe(
+        z
+          .string()
+          .max(SAFEWORD_MAX_LENGTH, `Your SafeWord can be at most ${SAFEWORD_MAX_LENGTH} characters`)
+          .refine(
+            (v) => v === '' || v.split(' ').length >= SAFEWORD_MIN_WORDS,
+            'Use at least two words so your SafeWord is not triggered by accident',
+          ),
+      )
+      .optional(),
+    language: z.enum(SAFEWORD_LANGUAGES, { message: 'This recognition language is not supported' }).optional(),
+    microphoneGranted: z.boolean().optional(),
+  })
+  .strict();
 
 // ---------- Reports ----------
 export const reportCategory = z.enum([

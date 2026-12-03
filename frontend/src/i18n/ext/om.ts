@@ -63,6 +63,12 @@ const omExt: ExtDict = {
     testNotMatched: 'Ammaaf hin beekamne. Ifatti dubbadhaa, ykn jecha biraa filadhaa.',
     safeguards: 'Eegumsa: yoo xiqqaate jechoota lama · mallattoo maaykiroofoonii mul\'atu · lakkaa\'ama haqiinsaa idilee · waraabbiin hin kuufamu.',
     notInvisible: 'Kan hin mul\'anne miti: bilbilli keessan mallattoo maaykiroofoonii agarsiisuu danda\'a; sochiin networkii ykn beeksisni fayyadama mul\'isuu danda\'a.',
+    errEmpty: 'SafeWord keessan galchaa — yoo xiqqaate jechoota lama.',
+    errOneWord: "SafeWord keessan tasa akka hin kaane yoo xiqqaate jechoota lama fayyadamaa.",
+    errTooLong: 'SafeWord keessan mallattoo 60 ol ta\'uu hin danda\'u (amma {{n}}).',
+    counter: 'Mallattoo {{n}} / 60', savePhrase: 'SafeWord olkaa\'i', removePhrase: 'SafeWord haqi',
+    needPhrase: "Kaasaa sagalee osoo hin banin dura SafeWord jechoota lama qabu olkaa'aa.",
+    phraseSaved: "SafeWord olkaa'ameera.", phraseRemoved: 'SafeWord haqameera. Kaasaan sagalee cufameera.', unsaved: "Jijjiirama SafeWord hin olkaa'amne qabdu.",
   },
   safetyPlan: {
     title: 'Karoora nageenyaa koo', intro: 'Karoora dhuunfaa nageenya keessan eeguuf ykn dafanii ba\'uuf yoo barbaachise. Isin qofatu arga; iccitiidhaan kuufama.',

@@ -61,6 +61,12 @@ const enExt = {
     testNotMatched: 'Not recognised yet. Speak clearly, or choose a different phrase.',
     safeguards: 'Safeguards: at least two words · a visible microphone indicator · the normal cancel countdown · no recording is stored.',
     notInvisible: 'Not invisible: your phone may show a microphone indicator, and network activity or notifications can reveal use.',
+    errEmpty: 'Enter your SafeWord — at least two words.',
+    errOneWord: 'Use at least two words so your SafeWord is not triggered by accident.',
+    errTooLong: 'Your SafeWord can be at most 60 characters (now {{n}}).',
+    counter: '{{n}} / 60 characters', savePhrase: 'Save SafeWord', removePhrase: 'Remove SafeWord',
+    needPhrase: 'Save a SafeWord of at least two words before turning on voice activation.',
+    phraseSaved: 'SafeWord saved.', phraseRemoved: 'SafeWord removed. Voice activation is off.', unsaved: 'You have unsaved changes to your SafeWord.',
   },
   safetyPlan: {
     title: 'My safety plan', intro: 'A private plan for what you would do if you need to stay safe or leave quickly. Only you can see it; it is stored encrypted.',

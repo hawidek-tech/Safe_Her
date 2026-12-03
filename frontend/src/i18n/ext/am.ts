@@ -63,6 +63,12 @@ const amExt: ExtDict = {
     testNotMatched: 'ገና አልታወቀም። በግልጽ ይናገሩ፣ ወይም ሌላ ሐረግ ይምረጡ።',
     safeguards: 'ጥበቃዎች፦ ቢያንስ ሁለት ቃላት · የሚታይ የማይክሮፎን ምልክት · የተለመደው የስረዛ ቆጠራ · ምንም ቅጂ አይቀመጥም።',
     notInvisible: 'የማይታይ አይደለም፦ ስልክዎ የማይክሮፎን ምልክት ሊያሳይ ይችላል፤ የኔትወርክ እንቅስቃሴ ወይም ማሳወቂያዎችም አጠቃቀምን ሊገልጡ ይችላሉ።',
+    errEmpty: 'SafeWordዎን ያስገቡ — ቢያንስ ሁለት ቃላት።',
+    errOneWord: 'SafeWordዎ በአጋጣሚ እንዳይነሳ ቢያንስ ሁለት ቃላት ይጠቀሙ።',
+    errTooLong: 'SafeWordዎ ቢበዛ 60 ቁምፊ ሊሆን ይችላል (አሁን {{n}})።',
+    counter: '{{n}} / 60 ቁምፊ', savePhrase: 'SafeWord አስቀምጥ', removePhrase: 'SafeWord አስወግድ',
+    needPhrase: 'የድምፅ ማስጀመሪያን ከማብራትዎ በፊት ቢያንስ ሁለት ቃላት ያለው SafeWord ያስቀምጡ።',
+    phraseSaved: 'SafeWord ተቀምጧል።', phraseRemoved: 'SafeWord ተወግዷል። የድምፅ ማስጀመሪያ ጠፍቷል።', unsaved: 'ያልተቀመጡ የSafeWord ለውጦች አሉ።',
   },
   safetyPlan: {
     title: 'የደህንነት እቅዴ', intro: 'ደህንነትዎን ለመጠበቅ ወይም በፍጥነት ለመውጣት ቢያስፈልግ የሚያደርጉት የግል እቅድ። እርስዎ ብቻ ያዩታል፤ ተመስጥሮ ይቀመጣል።',

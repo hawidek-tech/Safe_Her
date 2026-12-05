@@ -3,7 +3,7 @@ import { prisma } from '../db/prisma.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/http.js';
 import { sha256 } from '../utils/crypto.js';
-import { secureStorage } from '../integrations/storage/index.js';
+import { audioStorageAvailable, secureStorage } from '../integrations/storage/index.js';
 import { hasActiveConsent } from './consent.service.js';
 
 export const ALLOWED_AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-m4a', 'audio/aac'];
@@ -25,6 +25,9 @@ function looksLikeAudio(buf: Buffer): boolean {
 }
 
 export async function uploadAudio(userId: string, eventId: string, file: { buffer: Buffer; mimetype: string; size: number }, durationSec?: number) {
+  if (!audioStorageAvailable) {
+    throw new ApiError(503, 'AUDIO_UNAVAILABLE', 'Audio recording is not available on this server. Nothing was saved.');
+  }
   if (!(await hasActiveConsent(userId, 'AUDIO_RECORDING'))) {
     throw ApiError.forbidden('Audio recording consent has not been given');
   }

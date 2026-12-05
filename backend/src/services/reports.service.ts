@@ -20,10 +20,14 @@ export interface ReportInput {
 const MAX_LOOKUP_FAILURES = 5;
 const LOOKUP_LOCK_MINUTES = 15;
 
-async function uniqueReference(): Promise<string> {
+/**
+ * `client` must be the caller's transaction when there is one: using the global client inside a transaction needs a
+ * second pooled connection, and concurrent submissions can then exhaust the pool and time out (P2024).
+ */
+async function uniqueReference(client: Prisma.TransactionClient = prisma): Promise<string> {
   for (let i = 0; i < 5; i++) {
     const code = `SH-${friendlyCode(4)}-${friendlyCode(4)}`;
-    if (!(await prisma.gBVReport.findUnique({ where: { referenceCode: code } }))) return code;
+    if (!(await client.gBVReport.findUnique({ where: { referenceCode: code } }))) return code;
   }
   throw new Error('Could not allocate reference code');
 }
@@ -50,7 +54,7 @@ export async function createReport(
   db?: Prisma.TransactionClient,
 ) {
   const anonymous = input.anonymous || !userId;
-  const referenceCode = await uniqueReference();
+  const referenceCode = await uniqueReference(db);
   const accessKey = anonymous ? randomToken(12) : null;
   const write = async (tx: Prisma.TransactionClient) => {
     const r = await tx.gBVReport.create({

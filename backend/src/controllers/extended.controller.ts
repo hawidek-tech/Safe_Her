@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { audioStorageAvailable } from '../integrations/storage/index.js';
 import { ok } from '../utils/http.js';
 import { env } from '../config/env.js';
 import * as responders from '../services/responder.service.js';
@@ -26,6 +27,7 @@ export const systemStatus = async (_req: Request, res: Response) => {
     simulated: { sms: p.SMS.simulated, push: p.PUSH.simulated, voice: p.VOICE.simulated, ivr: true, dispatch: env.APP_MODE === 'demo' },
     simulatorEnabled: env.ENABLE_SIMULATOR,
     assistant: assistantInfo().provider,
+    audioAvailable: audioStorageAvailable,
   });
 };
 export const health = async (_req: Request, res: Response) => ok(res, await systemHealth());

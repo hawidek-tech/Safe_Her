@@ -3,31 +3,13 @@ import { env } from './config/env.js';
 import { createApp } from './app.js';
 import { initRealtime } from './realtime/socket.js';
 import { prisma } from './db/prisma.js';
-import { purgeExpiredAudio } from './services/audio.service.js';
-import { purgeExpiredReports } from './services/reports.service.js';
-import { purgeExpiredReceipts } from './services/idempotency.service.js';
-import { expireOffersJob } from './services/responder.service.js';
-import { retentionState } from './services/admin.service.js';
 import { notificationProviders } from './services/notification.service.js';
 import { assistantInfo } from './services/assistant/index.js';
+import { retentionJob } from './jobs/retention.js';
 
 const app = createApp();
 const server = http.createServer(app);
 initRealtime(server);
-
-async function retentionJob() {
-  try {
-    const [audio, reports, receipts] = await Promise.all([purgeExpiredAudio(), purgeExpiredReports(), purgeExpiredReceipts()]);
-    const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 86400_000) } } });
-    await expireOffersJob();
-    retentionState.lastRun = new Date();
-    if (audio || reports || receipts || sessions.count) {
-      console.log(`[retention] purged audio=${audio} reports=${reports} receipts=${receipts} sessions=${sessions.count}`);
-    }
-  } catch (e) {
-    console.error('[retention] failed:', e instanceof Error ? e.message : e);
-  }
-}
 
 /** Startup readiness report. Optional integrations never block startup; they report their mode. */
 async function startupChecks() {
@@ -52,7 +34,7 @@ async function startupChecks() {
     for (const [k, v] of [['FRONTEND_ORIGIN', env.FRONTEND_ORIGIN], ['PUBLIC_APP_URL', env.PUBLIC_APP_URL]] as const) {
       if (!v.startsWith('https://')) console.warn(`[startup] WARNING: ${k} is not https:// — location links and cookies need HTTPS in production.`);
     }
-    if (env.ENABLE_SIMULATOR) console.warn('[startup] WARNING: ENABLE_SIMULATOR requested in production (it is forced off).');
+    if (env.APP_MODE === 'demo') console.warn('[startup] NOTE: demo mode on a production server — fictional data, simulated channels and the simulator are enabled; do not use for real survivors.');
   }
 }
 

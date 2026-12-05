@@ -22,6 +22,8 @@ const schema = z.object({
   HASH_PEPPER: z.string().min(16),
   COOKIE_SECURE: bool,
   TRUST_PROXY: bool,
+  /** Number of proxies in front of the API (e.g. Vercel rewrite + Render = 2). Used only when TRUST_PROXY is on. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
 
   // Gateways
   GATEWAY_SHARED_SECRET: z.string().min(16),
@@ -51,10 +53,36 @@ const schema = z.object({
 
   // Storage / retention
   AUDIO_STORAGE_DIR: z.string().default('./storage/audio'),
+  /**
+   * local    = encrypted files on this server's disk (needs a persistent disk).
+   * s3       = encrypted files in a private S3-compatible bucket (AWS S3, Cloudflare R2, MinIO…). Use on serverless hosts.
+   * disabled = no persistent storage: uploads are refused, never silently lost.
+   */
+  AUDIO_STORAGE_MODE: z.enum(['local', 's3', 'disabled']).default('local'),
+  S3_BUCKET: z.string().optional(),
+  /** AWS region, or "auto" for Cloudflare R2. */
+  S3_REGION: z.string().default('auto'),
+  /** Custom endpoint for non-AWS providers, e.g. https://<account>.r2.cloudflarestorage.com. Empty for AWS. */
+  S3_ENDPOINT: z.string().url().optional().or(z.literal('').transform(() => undefined)),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Path-style URLs (needed by MinIO and some other self-hosted providers). */
+  S3_FORCE_PATH_STYLE: bool,
+  S3_PREFIX: z.string().default('audio/'),
   AUDIO_MAX_BYTES: z.coerce.number().default(10 * 1024 * 1024),
   AUDIO_RETENTION_DAYS: z.coerce.number().default(30),
   REPORT_RETENTION_DAYS: z.coerce.number().default(730),
   LOCATION_LINK_TTL_HOURS: z.coerce.number().default(12),
+}).superRefine((e, ctx) => {
+  if (e.AUDIO_STORAGE_MODE === 's3') {
+    for (const k of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+      if (!e[k]) ctx.addIssue({ code: 'custom', path: [k], message: `${k} is required when AUDIO_STORAGE_MODE=s3` });
+    }
+  }
+  // Vercel functions have a read-only, per-instance filesystem: local audio would fail or vanish.
+  if (process.env.VERCEL && e.AUDIO_STORAGE_MODE === 'local') {
+    ctx.addIssue({ code: 'custom', path: ['AUDIO_STORAGE_MODE'], message: 'local storage is not persistent on Vercel; use s3 or disabled' });
+  }
 });
 
 const parsed = schema.safeParse(process.env);

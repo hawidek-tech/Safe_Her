@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { Menu, Phone, X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { RouteBoundary } from '../components/RouteBoundary';
 import { useAuth, homeFor } from '../contexts/AuthContext';
 import { LanguageSwitcher, Logo, OfflineBanner, QuickExitButton, Tibeb, TranslationNote } from '../components/brand';
 import { cx } from '../components/ui';
@@ -18,7 +19,11 @@ export default function PublicLayout() {
     { to: '/safety', label: t('nav.offline') },
   ];
   const footerLinks = [
+    { to: '/get-help', label: t('nav.getHelp') },
     ...links,
+    { to: '/learn', label: t('nav.learn') },
+    { to: '/kids', label: t('nav.kids') },
+    { to: '/silent-signals', label: t('nav.silentSignals') },
     { to: '/about', label: t('nav.about') },
     { to: '/digital-safety', label: t('nav.digitalSafety') },
     { to: '/report/track', label: t('nav.trackReport') },
@@ -35,9 +40,9 @@ export default function PublicLayout() {
       <header className="sticky top-0 z-40 border-b border-line/70 bg-linen/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Logo />
-          <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
+          <nav aria-label="Main" className="hidden min-w-0 items-center gap-0.5 xl:flex">
             {links.map((l) => (
-              <NavLink key={l.to} to={l.to} className={({ isActive }) => cx('whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium', isActive ? 'text-plum-700' : 'text-ink-soft hover:text-ink')}>
+              <NavLink key={l.to} to={l.to} className={({ isActive }) => cx('rounded-lg px-2.5 py-1 text-center text-sm font-medium leading-tight', isActive ? 'text-plum-700' : 'text-ink-soft hover:text-ink')}>
                 {l.label}
               </NavLink>
             ))}
@@ -88,7 +93,9 @@ export default function PublicLayout() {
       </header>
 
       <main id="main" className="flex-1">
-        <Outlet />
+        <RouteBoundary>
+          <Outlet />
+        </RouteBoundary>
       </main>
 
       <footer className="mt-16 bg-plum-900 text-plum-100">

@@ -26,6 +26,20 @@ describe('authentication', () => {
     expect(paths).toContain('acceptTerms');
   });
 
+  it('password length: 5 characters rejected; 6 and longer accepted (letters + number still required)', async () => {
+    const c = await new Client().init();
+    const base = { displayName: 'Len', acceptTerms: true };
+    const five = await c.post('/api/auth/register', { ...base, email: `len5-${Date.now()}@example.com`, password: 'abc12' });
+    expect(five.status).toBe(400);
+    expect(JSON.stringify(five.body)).toMatch(/at least 6 characters/);
+    expect((await c.post('/api/auth/register', { ...base, email: `len6-${Date.now()}@example.com`, password: 'abc123' })).status).toBe(201);
+    const c2 = await new Client().init();
+    expect((await c2.post('/api/auth/register', { ...base, email: `len12-${Date.now()}@example.com`, password: 'abcdef123456' })).status).toBe(201);
+    // Other rules unchanged: 6 letters without a number is still rejected
+    const c3 = await new Client().init();
+    expect((await c3.post('/api/auth/register', { ...base, email: `nonum-${Date.now()}@example.com`, password: 'abcdef' })).status).toBe(400);
+  });
+
   it('rejects duplicate emails', async () => {
     const c = await new Client().init();
     const res = await c.post('/api/auth/register', {

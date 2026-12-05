@@ -14,8 +14,10 @@ export function matchesPhrase(transcript: string, phrase: string) {
   const t = normalizePhrase(transcript);
   const p = normalizePhrase(phrase);
   if (!p) return false;
-  if (t.includes(p)) return true;
   const words = p.split(' ');
+  // One-word SafeWord: must be heard as a whole word, never as part of another word.
+  if (words.length === 1) return t.split(' ').includes(p);
+  if (t.includes(p)) return true;
   let idx = 0;
   for (const w of t.split(' ')) if (w === words[idx]) idx++;
   return idx === words.length;

@@ -36,7 +36,15 @@ export async function previewShare(userId: string, input: Omit<ReferralInput, 'c
   if (input.reportId) {
     const r = await prisma.gBVReport.findFirst({ where: { id: input.reportId, userId } });
     if (!r) throw ApiError.notFound('Report not found');
-    report = { referenceCode: r.referenceCode, category: r.category, includesDescription: !!r.descriptionEnc };
+    // Security audit F2: the preview must show EVERYTHING orgView() later gives the organisation.
+    report = {
+      referenceCode: r.referenceCode,
+      category: r.category,
+      incidentPeriod: r.incidentPeriod,
+      region: r.region,
+      description: decryptOpt(r.descriptionEnc),
+      includesDescription: !!r.descriptionEnc,
+    };
   }
   const phone = decryptOpt(user.phoneEnc);
   return {
@@ -50,7 +58,7 @@ export async function previewShare(userId: string, input: Omit<ReferralInput, 'c
       report,
     },
     phoneAvailable: !!phone,
-    neverShared: ['email', 'location', 'emergency contacts', 'audio recordings', 'other reports'],
+    neverShared: ['email', 'GPS or live location', 'emergency contacts', 'audio recordings', 'other reports'],
   };
 }
 

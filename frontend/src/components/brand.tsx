@@ -22,7 +22,8 @@ export function Logo({ to = '/', compact = false }: { to?: string; compact?: boo
   return (
     <Link to={to} className="flex items-center gap-2.5 rounded-lg" aria-label="SafeHer home">
       <LogoMark />
-      {!compact && <span className="font-display text-[1.4rem] font-semibold tracking-tight text-ink">SafeHer</span>}
+      {/* Wordmark hidden on very narrow phones so Quick exit always fits (launch audit L1). */}
+      {!compact && <span className="hidden font-display text-[1.4rem] font-semibold tracking-tight text-ink min-[360px]:inline">SafeHer</span>}
     </Link>
   );
 }
@@ -35,7 +36,7 @@ export function QuickExitButton({ className }: { className?: string }) {
       onClick={quickExit}
       title={t('quickExit.hint')}
       className={cx(
-        'inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-black',
+        'inline-flex min-h-10 max-w-[10rem] shrink-0 items-center gap-2 rounded-xl bg-ink px-3 py-1 text-left text-sm font-semibold leading-tight text-white shadow-sm transition-colors hover:bg-black sm:max-w-none sm:whitespace-nowrap sm:px-3.5',
         className,
       )}
     >

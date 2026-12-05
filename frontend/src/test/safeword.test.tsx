@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { I18nProvider } from '../i18n';
 import { SafeWordSettings, type VoiceState } from '../components/SafeWordSettings';
-import { normalizeSafeWord, validateSafeWord } from '../utils/safeword';
+import { cancelWindowFor, normalizeSafeWord, validateSafeWord } from '../utils/safeword';
 
 /** Builds the error the real API returns for a 400 validation failure. */
 function apiValidationError(path: string, message: string) {
@@ -26,7 +26,7 @@ describe('validateSafeWord (shared rules)', () => {
   it('normalises spaces and applies the same limits as the server', () => {
     expect(normalizeSafeWord('  blue \t  umbrella  ')).toBe('blue umbrella');
     expect(validateSafeWord('   ').error).toBe('empty');
-    expect(validateSafeWord('umbrella').error).toBe('oneWord');
+    expect(validateSafeWord('umbrella').error).toBeNull(); // one word is enough (rule changed 2026-12-05)
     expect(validateSafeWord('blue umbrella').error).toBeNull();
     expect(validateSafeWord(`${'a'.repeat(29)} ${'b'.repeat(30)}`).error).toBeNull(); // 60
     expect(validateSafeWord(`${'a'.repeat(30)} ${'b'.repeat(30)}`).error).toBe('tooLong'); // 61
@@ -37,16 +37,16 @@ describe('SafeWordSettings', () => {
   it('empty phrase: shows a clear message and sends nothing', () => {
     const { onUpdate, save } = setup();
     save();
-    expect(screen.getByText('Enter your SafeWord — at least two words.')).toBeInTheDocument();
+    expect(screen.getByText('Enter your SafeWord — at least one word.')).toBeInTheDocument();
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it('one-word phrase: explains the two-word rule inline and sends nothing', () => {
+  it('one-word phrase: accepted and saved', async () => {
     const { onUpdate, input, save } = setup();
     fireEvent.change(input, { target: { value: 'umbrella' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('at least two words');
+    expect(screen.queryByRole('alert')).toBeNull();
     save();
-    expect(onUpdate).not.toHaveBeenCalled();
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith({ phrase: 'umbrella' }));
   });
 
   it('two-word phrase: saves only the phrase', async () => {
@@ -73,11 +73,11 @@ describe('SafeWordSettings', () => {
   });
 
   it('server validation error is shown verbatim and the typed phrase is kept', async () => {
-    const onUpdate = vi.fn().mockRejectedValue(apiValidationError('phrase', 'Use at least two words so your SafeWord is not triggered by accident'));
+    const onUpdate = vi.fn().mockRejectedValue(apiValidationError('phrase', 'Use at least one word'));
     const { input, save } = setup({}, onUpdate);
     fireEvent.change(input, { target: { value: 'blue umbrella' } });
     save();
-    expect(await screen.findByText('Use at least two words so your SafeWord is not triggered by accident')).toBeInTheDocument();
+    expect(await screen.findByText('Use at least one word')).toBeInTheDocument();
     expect(screen.queryByText('Some fields need attention')).toBeNull();
     expect(input.value).toBe('blue umbrella');
   });
@@ -95,13 +95,13 @@ describe('SafeWordSettings', () => {
     fireEvent.change(input, { target: { value: 'typed but not saved' } });
     const toggle = screen.getByRole('switch');
     expect(toggle).toBeDisabled();
-    expect(screen.getByText('Save a SafeWord of at least two words before turning on voice activation.')).toBeInTheDocument();
+    expect(screen.getByText('Save a SafeWord before turning on voice activation.')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
   it('toggle sends only `enabled` (an unsaved draft is never sent with it) and shows server refusal', async () => {
-    const onUpdate = vi.fn().mockRejectedValue(apiValidationError('enabled', 'Save a SafeWord of at least two words before turning on voice activation'));
+    const onUpdate = vi.fn().mockRejectedValue(apiValidationError('enabled', 'Save a SafeWord before turning on voice activation'));
     const { input } = setup({ phrase: 'blue umbrella' }, onUpdate);
     fireEvent.change(input, { target: { value: 'green door' } });
     fireEvent.click(screen.getByRole('switch'));
@@ -114,5 +114,18 @@ describe('SafeWordSettings', () => {
     const { input } = setup({ phrase: 'purple lantern', enabled: true });
     expect(input.value).toBe('purple lantern');
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+
+describe('voice trigger cancel countdown (launch audit)', () => {
+  it('a SafeWord voice match always gets at least 5 seconds to cancel, even if the setting is 0', () => {
+    expect(cancelWindowFor('VOICE', 0)).toBe(5);
+    expect(cancelWindowFor('VOICE', 10)).toBe(10);
+    expect(cancelWindowFor('VOICE', undefined)).toBe(5);
+  });
+  it('other triggers keep the user setting (0 allowed for a deliberate button press)', () => {
+    expect(cancelWindowFor('BUTTON', 0)).toBe(0);
+    expect(cancelWindowFor('RAPID_PRESS', 15)).toBe(15);
   });
 });

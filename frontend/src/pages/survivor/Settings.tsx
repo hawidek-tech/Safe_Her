@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Accessibility, FlaskConical, KeyRound, Mic, Play, ShieldAlert, Siren, Trash2, User as UserIcon } from 'lucide-react';
 import { LANGUAGES, useI18n, type Lang } from '../../i18n';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,8 +11,9 @@ import { SafeWordSettings } from '../../components/SafeWordSettings';
 import { useAsync } from '../../hooks/misc';
 import { getRecognitionCtor } from '../../hooks/useSpeech';
 import { useVoiceTrigger } from '../../hooks/useVoiceTrigger';
-import { Alert, Badge, Button, Card, CardTitle, Input, PageHeader, Select, Toggle } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardTitle, Checkbox, Input, PageHeader, Select, Toggle } from '../../components/ui';
 import type { Settings as S } from '../../types';
+import { deleteDraft } from '../../utils/reportDrafts';
 
 /** Practice mode: listens for the phrase but only reports a match — never sends an alert. */
 function SafeWordTest({ phrase, lang }: { phrase: string; lang: string }) {
@@ -46,7 +47,7 @@ export default function Settings() {
   const [name, setName] = useState(user?.displayName ?? '');
   const [phone, setPhone] = useState('');
   const [pw, setPw] = useState({ current: '', next: '' });
-  const [del, setDel] = useState({ password: '', confirm: '' });
+  const [del, setDel] = useState({ password: '', confirm: '', ack: false });
   const consents = useAsync(() => authService.consents());
   const audio = useAsync(() => emergencyService.listAudio());
 
@@ -180,7 +181,7 @@ export default function Settings() {
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await authService.changePassword(pw.current, pw.next); setPw({ current: '', next: '' }); }, t('settings.passwordChanged')); }}>
             <Input label={t('settings.currentPassword')} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
             <Input label={t('settings.newPassword')} hint={t('auth.passwordRule')} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            <Button type="submit" variant="outline" disabled={!pw.current || pw.next.length < 10}>{t('settings.changePassword')}</Button>
+            <Button type="submit" variant="outline" disabled={!pw.current || pw.next.length < 6}>{t('settings.changePassword')}</Button>
           </form>
         </Card>
 
@@ -203,6 +204,16 @@ export default function Settings() {
           <div className="mt-6 rounded-2xl border border-ember-100 bg-ember-50/60 p-5">
             <h3 className="font-sans font-semibold tracking-normal text-ember-700">{t('settings.deleteAccount')}</h3>
             <p className="mt-1 text-sm text-ink-soft">{t('settings.deleteWarn')}</p>
+            {/* What is NOT deleted, shown before any confirmation (account-deletion policy, Option B). */}
+            <Alert tone="warning" className="mt-3" title={t('settings.deleteReports')}>
+              <p>
+                {t('settings.deleteReportsHow')}{' '}
+                <Link to="/dashboard/reports" className="font-semibold underline">{t('nav.reports')}</Link>
+              </p>
+            </Alert>
+            <div className="mt-3">
+              <Checkbox label={t('settings.deleteAck')} checked={del.ack} onChange={(e) => setDel({ ...del, ack: e.target.checked })} />
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <Input label={t('auth.password')} type="password" autoComplete="current-password" value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} />
               <Input label={t('settings.typeDelete')} value={del.confirm} onChange={(e) => setDel({ ...del, confirm: e.target.value })} autoComplete="off" />
@@ -210,8 +221,8 @@ export default function Settings() {
             <Button
               className="mt-4"
               variant="danger"
-              disabled={del.confirm !== 'DELETE' || !del.password}
-              onClick={() => run(async () => { await authService.deleteAccount(del.password); await logout().catch(() => undefined); nav('/', { replace: true }); })}
+              disabled={del.confirm !== 'DELETE' || !del.password || !del.ack}
+              onClick={() => run(async () => { await authService.deleteAccount(del.password); await deleteDraft(`u:${user?.id}`).catch(() => undefined); await logout().catch(() => undefined); nav('/', { replace: true }); })}
             >
               {t('settings.deleteAccount')}
             </Button>

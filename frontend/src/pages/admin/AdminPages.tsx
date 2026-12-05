@@ -401,12 +401,11 @@ export function AdminReports() {
       <PageHeader title={t('nav.adminReports')} intro={t('admin.sensitiveWarn')} />
       {!data ? <Spinner /> : (
         <>
-        <Table head={[t('reports.reference'), t('newReport.categoryLabel'), t('services.region'), t('common.status'), t('common.date'), '']} min="50rem">
+        <Table head={[t('reports.reference'), t('newReport.categoryLabel'), t('common.status'), t('common.date'), '']} min="44rem">
           {data.items.map((r) => (
             <tr key={s(r.id)}>
               <Td className="font-mono">{s(r.referenceCode)} {!!r.isAnonymous && <Badge tone="rose">{t('admin.anonymous')}</Badge>}</Td>
               <Td>{t(`reports.category.${s(r.category)}`)}</Td>
-              <Td>{s(r.region) || '—'}</Td>
               <Td>
                 <select aria-label={t('admin.updateStatus')} value={s(r.status)} onChange={async (e) => { await adminService.reportStatus(s(r.id), e.target.value); reload(); }} className="rounded-lg border border-line bg-white px-2 py-1">
                   {(['RECEIVED', 'UNDER_REVIEW', 'SUPPORT_OFFERED', 'CLOSED'] as ReportStatus[]).map((st) => <option key={st} value={st}>{t(`reports.status.${st}`)}</option>)}

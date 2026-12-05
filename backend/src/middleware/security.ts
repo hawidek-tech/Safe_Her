@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import { env, isProd, isTest } from '../config/env.js';
 import { ApiError } from '../utils/http.js';
 import { randomToken, safeEqual, sha256 } from '../utils/crypto.js';
@@ -46,26 +47,38 @@ export function requireGatewayKey(req: Request, _res: Response, next: NextFuncti
  */
 export function rateKey(req: Request): string {
   const session = req.cookies?.sh_session as string | undefined;
-  return session ? `s:${sha256(session).slice(0, 32)}` : `ip:${ipKeyGenerator(req.ip ?? '0.0.0.0')}`;
+  // Security audit F1: only a correctly SIGNED session token earns its own bucket. Previously any cookie value did,
+  // so sending a random sh_session per request bypassed every limit. (Revocation is checked later by requireAuth.)
+  if (session) {
+    try {
+      const { sid } = jwt.verify(session, env.JWT_SECRET, { algorithms: ['HS256'] }) as { sid?: string };
+      if (sid) return `s:${sha256(sid).slice(0, 32)}`;
+    } catch {
+      /* forged or expired: fall through to the IP key */
+    }
+  }
+  return ipKey(req);
 }
+const ipKey = (req: Request) => `ip:${ipKeyGenerator(req.ip ?? '0.0.0.0')}`;
 
 /** Requests that must never be blocked by the general limiter (they have their own limiters). */
 export const isProtectedFromGeneralLimit = (req: Request) =>
   (req.method === 'POST' && req.path === '/emergencies') || req.path.startsWith('/gateways/') || req.path === '/health';
 
-const make = (windowMs: number, limit: number, skip?: (req: Request) => boolean) =>
+const make = (windowMs: number, limit: number, skip?: (req: Request) => boolean, keyGenerator: (req: Request) => string = rateKey) =>
   rateLimit({
     windowMs,
     limit: isTest ? 10_000 : limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    keyGenerator: rateKey,
+    keyGenerator,
     skip,
     message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests. Please wait a moment.' } },
   });
 
 export const generalLimiter = make(60_000, 600, isProtectedFromGeneralLimit);
-export const authLimiter = make(15 * 60_000, isProd ? 20 : 100);
+/** Password, key and PIN guessing endpoints: always per IP, so self-made sessions cannot multiply attempts. */
+export const authLimiter = make(15 * 60_000, isProd ? 20 : 100, undefined, ipKey);
 /** SOS must never be blocked by a strict limit, but we still cap abuse. */
 export const emergencyLimiter = make(60_000, 30);
 export const gatewayLimiter = make(60_000, 120);

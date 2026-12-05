@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Copy, EyeOff, FileLock2, FilePlus2, Link2, Lock, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, EyeOff, FileLock2, FilePlus2, Link2, Lock, Save, Search, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { reportService } from '../../services';
 import { toApiError } from '../../services/api';
@@ -12,6 +12,19 @@ import { ReportBadge } from '../../components/status';
 import { Alert, Badge, Button, Card, CardTitle, Checkbox, EmptyState, Input, Modal, PageHeader, RadioCard, Select, Spinner, Textarea, cx } from '../../components/ui';
 import { ReadAloud } from '../../components/brand';
 import { REPORT_CATEGORIES, type Report, type ReportCategory } from '../../types';
+import { useAuth } from '../../contexts/AuthContext';
+import { useReportDraft } from '../../hooks/useReportDraft';
+import { ReportDraftPanel } from '../../components/ReportDraftPanel';
+import { isLocked } from '../../utils/reportDrafts';
+
+type AccountDraft = { category?: ReportCategory; description?: string; incidentPeriod?: string; region?: string; anonymous: boolean; wantsFollowUp: boolean };
+const cleanAccount = (v: AccountDraft) => ({
+  ...v,
+  description: v.description?.trim() || undefined,
+  incidentPeriod: v.incidentPeriod || undefined,
+  region: v.region?.trim() || undefined,
+  consent: true,
+});
 
 export function Reports() {
   const { t, formatDate } = useI18n();
@@ -99,10 +112,17 @@ function CopyField({ label, value }: { label: string; value: string }) {
 }
 
 export function NewReport() {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
+  const { user } = useAuth();
   const [step, setStep] = useState(0);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof reportService.create>> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resumed, setResumed] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  type Result = Awaited<ReturnType<typeof reportService.create>>;
+  const [removed, setRemoved] = useState<Result | null>(null);
+  // Drafts are scoped to this account on this device.
+  const draft = useReportDraft<AccountDraft, Result>(`u:${user?.id ?? 'unknown'}`, (f, key) => reportService.create(cleanAccount(f), key));
+  const result = removed ?? (draft.state?.status === 'submitted' ? draft.state.result : null);
   const schema = z.object({
     category: z.enum(REPORT_CATEGORIES as [ReportCategory, ...ReportCategory[]], { message: t('validation.required') }),
     description: z.string().max(5000, t('validation.tooLong')).optional(),
@@ -113,7 +133,7 @@ export function NewReport() {
     consent: z.boolean().refine((v) => v, t('validation.consent')),
   });
   type F = z.infer<typeof schema>;
-  const { register, handleSubmit, watch, setValue, trigger: validateField, formState } = useForm<F>({
+  const { register, handleSubmit, watch, setValue, getValues, reset, trigger: validateField, formState } = useForm<F>({
     resolver: zodResolver(schema),
     defaultValues: { anonymous: false, wantsFollowUp: false, consent: false, description: '' },
   });
@@ -123,14 +143,10 @@ export function NewReport() {
   const submit = handleSubmit(async (v) => {
     setError(null);
     try {
-      setResult(
-        await reportService.create({
-          ...v,
-          description: v.description?.trim() || undefined,
-          incidentPeriod: v.incidentPeriod || undefined,
-          region: v.region?.trim() || undefined,
-        }),
-      );
+      const { consent: _c, ...fields } = v;
+      void _c;
+      // The user's confirmation: queued with a duplicate-safe key, sent now if online, otherwise when back online.
+      await draft.submit(fields);
     } catch (e) {
       setError(toApiError(e).message);
     }
@@ -152,6 +168,14 @@ export function NewReport() {
               </>
             )}
           </div>
+          {removed ? (
+            <p className="mt-4 text-sm text-ok" role="status">{t('drafts.removed')}</p>
+          ) : (
+            <div className="mt-4 rounded-xl bg-linen p-4 text-left text-sm">
+              <p>{t('drafts.keepCodeNow')}</p>
+              <Button size="sm" variant="soft" className="mt-2" onClick={async () => { setRemoved(result); await draft.remove(); }}>{t('drafts.done')}</Button>
+            </div>
+          )}
           <p className="mt-6 text-sm text-ink-soft">{t('newReport.nextSteps')}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link to="/dashboard/services" className="inline-flex h-11 items-center rounded-xl bg-plum-700 px-5 font-semibold text-white">{t('nav.services')}</Link>
@@ -167,7 +191,7 @@ export function NewReport() {
       <PageHeader title={t('newReport.title')} intro={t('newReport.intro')} actions={<ReadAloud text={`${t('newReport.intro')} ${t('newReport.pressureNote')}`} />} />
       <ol className="mb-6 grid grid-cols-3 gap-2" aria-label="Steps">
         {steps.map((s, i) => (
-          <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('rounded-xl border px-3 py-2.5 text-sm font-semibold', i === step ? 'border-plum-500 bg-plum-50 text-plum-800' : i < step ? 'border-line bg-white text-ok' : 'border-line bg-white text-ink-faint')}>
+          <li key={s} aria-current={i === step ? 'step' : undefined} className={cx('min-w-0 rounded-xl border px-3 py-2.5 text-sm font-semibold [overflow-wrap:anywhere]', i === step ? 'border-plum-500 bg-plum-50 text-plum-800' : i < step ? 'border-line bg-white text-ok' : 'border-line bg-white text-ink-faint')}>
             <span className="mr-1.5">{i + 1}.</span>
             {s}
           </li>
@@ -175,6 +199,12 @@ export function NewReport() {
       </ol>
       <p className="mb-4 text-sm text-ink-faint">{t('newReport.pressureNote')}</p>
       {error && <Alert tone="danger" className="mb-4" title={error} />}
+      <ReportDraftPanel
+        draft={draft}
+        resumed={resumed}
+        onResume={(f, st) => { reset({ ...f, description: f.description ?? '', consent: false }); setStep(st); setResumed(true); }}
+      />
+      {!isLocked(draft.state?.status) && (
       <form onSubmit={submit} noValidate>
         <Card className="space-y-6">
           {step === 0 && (
@@ -228,14 +258,33 @@ export function NewReport() {
           )}
           <div className="flex justify-between gap-2 border-t border-line pt-5">
             {step > 0 ? <Button variant="ghost" onClick={() => setStep((s) => s - 1)}>{t('common.back')}</Button> : <Link to="/dashboard/reports" className="inline-flex h-11 items-center rounded-xl px-4 font-semibold text-ink-soft hover:bg-sand">{t('common.cancel')}</Link>}
-            {step < 2 ? (
-              <Button onClick={async () => { if (step === 0 && !(await validateField(['category', 'description']))) return; setStep((s) => s + 1); }}>{t('common.next')}</Button>
-            ) : (
-              <Button type="submit" loading={formState.isSubmitting} icon={<Lock className="size-4" />}>{t('newReport.submit')}</Button>
-            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              {draft.persistent && (
+                <Button
+                  variant="outline"
+                  icon={<Save className="size-4" />}
+                  onClick={async () => {
+                    const { consent: _c, ...fields } = getValues();
+                    void _c;
+                    const d = await draft.save(fields, step);
+                    setResumed(true);
+                    setSavedAt(d?.updatedAt ?? Date.now());
+                  }}
+                >
+                  {t('drafts.save')}
+                </Button>
+              )}
+              {step < 2 ? (
+                <Button onClick={async () => { if (step === 0 && !(await validateField(['category', 'description']))) return; setStep((s) => s + 1); }}>{t('common.next')}</Button>
+              ) : (
+                <Button type="submit" loading={formState.isSubmitting} icon={<Lock className="size-4" />}>{t('newReport.submit')}</Button>
+              )}
+            </div>
           </div>
+          {savedAt && <p role="status" className="text-sm text-ok">{t('drafts.saved', { time: formatDate(new Date(savedAt), { timeStyle: 'short' }) })}</p>}
         </Card>
       </form>
+      )}
     </div>
   );
 }

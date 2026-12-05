@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Copy, Lock, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, Lock, Save, Search, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { publicReportService } from '../../services';
 import { toApiError } from '../../services/api';
@@ -11,6 +11,20 @@ import { Alert, Button, Card, Checkbox, Input, Modal, PageHeader, RadioCard, Sel
 import { ReadAloud } from '../../components/brand';
 import { ReportBadge } from '../../components/status';
 import { REPORT_CATEGORIES, type ReportCategory, type ReportStatus } from '../../types';
+import { useReportDraft } from '../../hooks/useReportDraft';
+import { ReportDraftPanel } from '../../components/ReportDraftPanel';
+import { isLocked } from '../../utils/reportDrafts';
+
+/** What a public draft holds (no consent flag: consent is always given again at submit time). */
+type PublicDraft = { category?: ReportCategory; description?: string; incidentPeriod?: string; region?: string };
+const cleanPublic = (v: PublicDraft) => ({
+  category: v.category,
+  description: v.description?.trim() || undefined,
+  incidentPeriod: v.incidentPeriod || undefined,
+  region: v.region?.trim() || undefined,
+  anonymous: true,
+  consent: true,
+});
 
 function Secret({ label, value }: { label: string; value: string }) {
   const { t } = useI18n();
@@ -30,9 +44,13 @@ function Secret({ label, value }: { label: string; value: string }) {
 
 /** Anonymous report without an account. Always anonymous; nothing identifying is requested. */
 export function PublicReport() {
-  const { t } = useI18n();
-  const [done, setDone] = useState<{ referenceCode: string; accessKey: string } | null>(null);
+  const { t, formatDate } = useI18n();
   const [error, setError] = useState<string | null>(null);
+  const [resumed, setResumed] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [removed, setRemoved] = useState<{ referenceCode: string; accessKey: string } | null>(null);
+  const draft = useReportDraft<PublicDraft, { referenceCode: string; accessKey: string }>('public', (f, key) => publicReportService.create(cleanPublic(f), key));
+  const done = removed ?? (draft.state?.status === 'submitted' ? draft.state.result : null);
   const schema = z.object({
     category: z.enum(REPORT_CATEGORIES as [ReportCategory, ...ReportCategory[]], { message: t('validation.required') }),
     description: z.string().max(5000, t('validation.tooLong')).optional(),
@@ -41,22 +59,14 @@ export function PublicReport() {
     consent: z.boolean().refine((v) => v, t('validation.consent')),
   });
   type F = z.infer<typeof schema>;
-  const { register, handleSubmit, watch, setValue, formState } = useForm<F>({ resolver: zodResolver(schema), defaultValues: { consent: false, description: '' } });
+  const { register, handleSubmit, watch, setValue, getValues, reset, formState } = useForm<F>({ resolver: zodResolver(schema), defaultValues: { consent: false, description: '' } });
   const category = watch('category');
 
   const submit = handleSubmit(async (v) => {
     setError(null);
     try {
-      setDone(
-        await publicReportService.create({
-          category: v.category,
-          description: v.description?.trim() || undefined,
-          incidentPeriod: v.incidentPeriod || undefined,
-          region: v.region?.trim() || undefined,
-          anonymous: true,
-          consent: true,
-        }),
-      );
+      // The user's confirmation: queued with a duplicate-safe key, sent now if online, otherwise when back online.
+      await draft.submit({ category: v.category, description: v.description, incidentPeriod: v.incidentPeriod, region: v.region });
     } catch (e) {
       const err = toApiError(e);
       setError(err.code === 'NETWORK' ? t('common.offline') : err.message);
@@ -75,6 +85,14 @@ export function PublicReport() {
             <Secret label={t('reports.accessKey')} value={done.accessKey} />
           </div>
           <Alert tone="warning" className="mt-4 text-left" title={t('newReport.keepSafe')} />
+          {removed ? (
+            <p className="mt-4 text-sm text-ok" role="status">{t('drafts.removed')}</p>
+          ) : (
+            <div className="mt-4 rounded-xl bg-linen p-4 text-left text-sm">
+              <p>{t('drafts.keepCodeNow')}</p>
+              <Button size="sm" variant="soft" className="mt-2" onClick={async () => { setRemoved(done); await draft.remove(); }}>{t('drafts.done')}</Button>
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link to="/report/track" className="inline-flex h-11 items-center rounded-xl bg-plum-700 px-5 font-semibold text-white">{t('nav.trackReport')}</Link>
             <Link to="/services" className="inline-flex h-11 items-center rounded-xl border border-line px-5 font-semibold">{t('nav.services')}</Link>
@@ -88,6 +106,8 @@ export function PublicReport() {
       <PageHeader title={t('publicReport.title')} intro={t('publicReport.intro')} actions={<ReadAloud text={`${t('publicReport.intro')} ${t('newReport.pressureNote')}`} />} />
       <Alert tone="info" className="mb-5" title={t('publicReport.noAccount')} />
       {error && <Alert tone="danger" className="mb-4" title={error} />}
+      <ReportDraftPanel draft={draft} resumed={resumed} onResume={(f) => { reset({ ...f, description: f.description ?? '', consent: false }); setResumed(true); }} />
+      {!isLocked(draft.state?.status) && (
       <form onSubmit={submit} noValidate>
         <Card className="space-y-6">
           <fieldset>
@@ -116,9 +136,28 @@ export function PublicReport() {
           </div>
           <Checkbox label={t('newReport.consentCheck')} {...register('consent')} error={formState.errors.consent?.message} />
           <p className="text-sm text-ink-faint">{t('newReport.pressureNote')}</p>
-          <Button type="submit" size="lg" loading={formState.isSubmitting} icon={<Lock className="size-4" />}>{t('newReport.submit')}</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" size="lg" loading={formState.isSubmitting} icon={<Lock className="size-4" />}>{t('newReport.submit')}</Button>
+            {draft.persistent && (
+              <Button
+                variant="outline"
+                size="lg"
+                icon={<Save className="size-4" />}
+                onClick={async () => {
+                  const { category: c, description, incidentPeriod, region } = getValues();
+                  const d = await draft.save({ category: c, description, incidentPeriod, region });
+                  setResumed(true);
+                  setSavedAt(d?.updatedAt ?? Date.now());
+                }}
+              >
+                {t('drafts.save')}
+              </Button>
+            )}
+          </div>
+          {savedAt && <p role="status" className="text-sm text-ok">{t('drafts.saved', { time: formatDate(new Date(savedAt), { timeStyle: 'short' }) })}</p>}
         </Card>
       </form>
+      )}
     </div>
   );
 }

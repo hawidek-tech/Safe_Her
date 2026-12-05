@@ -10,7 +10,7 @@ export const idParam = z.object({ id: uuid });
 // ---------- Auth ----------
 export const password = z
   .string()
-  .min(10, 'Use at least 10 characters')
+  .min(6, 'Use at least 6 characters')
   .max(128)
   .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'Use letters and at least one number');
 
@@ -82,7 +82,7 @@ export const deviceSettingsSchema = z.object({
 });
 /** SafeWord rules (mirrored in frontend/src/utils/safeword.ts). */
 export const SAFEWORD_MAX_LENGTH = 60;
-export const SAFEWORD_MIN_WORDS = 2;
+export const SAFEWORD_MIN_WORDS = 1;
 export const SAFEWORD_LANGUAGES = ['en-US', 'am-ET', 'om-ET', 'ti-ET'] as const;
 /** Leading/trailing spaces removed, any run of whitespace collapsed to one space. */
 export const normalizeSafeWord = (v: string) => v.trim().replace(/\s+/g, ' ');
@@ -90,7 +90,7 @@ export const normalizeSafeWord = (v: string) => v.trim().replace(/\s+/g, ' ');
 export const voiceSettingsSchema = z
   .object({
     enabled: z.boolean().optional(),
-    // '' clears the saved phrase. Otherwise: >= 2 words and <= 60 characters AFTER normalisation.
+    // '' clears the saved phrase. Otherwise: >= 1 word and <= 60 characters AFTER normalisation.
     phrase: z
       .string()
       .transform(normalizeSafeWord)
@@ -100,7 +100,7 @@ export const voiceSettingsSchema = z
           .max(SAFEWORD_MAX_LENGTH, `Your SafeWord can be at most ${SAFEWORD_MAX_LENGTH} characters`)
           .refine(
             (v) => v === '' || v.split(' ').length >= SAFEWORD_MIN_WORDS,
-            'Use at least two words so your SafeWord is not triggered by accident',
+            'Use at least one word',
           ),
       )
       .optional(),
@@ -112,6 +112,7 @@ export const voiceSettingsSchema = z
 // ---------- Reports ----------
 export const reportCategory = z.enum([
   'DOMESTIC_VIOLENCE', 'SEXUAL_VIOLENCE', 'HARASSMENT', 'CHILD_ABUSE', 'TRAFFICKING', 'PSYCHOLOGICAL_ABUSE', 'ECONOMIC_ABUSE', 'OTHER',
+  'DIGITAL_VIOLENCE', 'FORCED_CHILD_MARRIAGE',
 ]);
 export const reportSchema = z.object({
   category: reportCategory,

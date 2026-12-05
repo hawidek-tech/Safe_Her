@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { ReportCategory, ReportStatus } from '@prisma/client';
+import type { Prisma, ReportCategory, ReportStatus } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/http.js';
@@ -42,11 +42,17 @@ async function uniqueNumericRef(): Promise<string> {
  * Anonymous reports: not linked to any account, and NO per-user consent row is written (a row
  * with the same timestamp would allow re-linking). The consent version is stored on the report.
  */
-export async function createReport(userId: string | null, input: ReportInput, channel: 'WEB' | 'PUBLIC_WEB' = 'WEB') {
+export async function createReport(
+  userId: string | null,
+  input: ReportInput,
+  channel: 'WEB' | 'PUBLIC_WEB' = 'WEB',
+  /** Run inside the caller's transaction (used by duplicate-submission receipts so both commit together). */
+  db?: Prisma.TransactionClient,
+) {
   const anonymous = input.anonymous || !userId;
   const referenceCode = await uniqueReference();
   const accessKey = anonymous ? randomToken(12) : null;
-  const report = await prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const r = await tx.gBVReport.create({
       data: {
         referenceCode,
@@ -65,7 +71,8 @@ export async function createReport(userId: string | null, input: ReportInput, ch
     });
     if (!anonymous && userId) await recordConsent(userId, 'REPORT_SUBMISSION', true, { tx, subjectId: r.id });
     return r;
-  });
+  };
+  const report = db ? await write(db) : await prisma.$transaction(write);
   return {
     id: anonymous ? null : report.id,
     referenceCode: report.referenceCode,
@@ -177,7 +184,8 @@ export async function adminListReports(params: { status?: ReportStatus; category
       status: r.status,
       isAnonymous: r.isAnonymous,
       channel: r.channel,
-      region: r.region,
+      // Region is deliberately NOT listed per report: survivors are told it is used for anonymous statistics
+      // (security audit F5). It remains in the reason-gated, audited view and in suppressed regional counts.
       hasDescription: !!r.descriptionEnc,
       wantsFollowUp: r.wantsFollowUp,
       createdAt: r.createdAt,

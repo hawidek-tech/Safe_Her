@@ -23,7 +23,7 @@ Responses: `{ "success": true, "data": … }` or `{ "success": false, "error": {
 | GET/DELETE | /audio · /audio/:id | survivor | owner only, no admin access |
 | GET | /track/:token | public | minimal location view while active & unexpired |
 | GET | /settings · PATCH /settings/device · /settings/voice | survivor | |
-| POST/GET | /reports · /reports/:id (GET, DELETE) | survivor | `consent:true` required; anonymous returns one-time `accessKey` |
+| POST/GET | /reports · /reports/:id (GET, DELETE) | survivor | `consent:true` required; anonymous returns one-time `accessKey`. Optional `Idempotency-Key` header (see below) |
 | POST | /reports/lookup | survivor | `{referenceCode, accessKey}` → status only |
 | GET | /organizations · /organizations/regions · /organizations/:id | public | verified + flagged demo records |
 | POST | /referrals/preview | survivor | exact fields that would be shared |
@@ -43,7 +43,11 @@ Responses: `{ "success": true, "data": … }` or `{ "success": false, "error": {
 | POST | /gateways/sms/inbound · /gateways/sms/delivery | gateway key | keywords HELP/SOS/INFO/SERVICES/SAFE/CANCEL (+ እርዳታ, GARGAARSA, ሓገዝ) |
 | POST | /simulator/ussd · /simulator/sms · /simulator/ivr | signed-in, `ENABLE_SIMULATOR` (never in production mode) | always uses the caller’s own phone |
 | GET | /system/status | public | mode (demo/production) and which channels are simulated |
-| POST | /public/reports · /public/reports/lookup · /public/reports/withdraw | public (auth limiter) | anonymous reporting without an account; lookup locks after 5 failures |
+| POST | /public/reports · /public/reports/lookup · /public/reports/withdraw | public (auth limiter) | anonymous reporting without an account; lookup locks after 5 failures. `POST /public/reports` accepts `Idempotency-Key` |
+
+**`Idempotency-Key` (report creation, optional).** 32–128 characters `[A-Za-z0-9_-]`; malformed → 400. A repeated request with the same key (sequential, concurrent, after an API restart, or on another instance) creates no new report and returns the original body with `201` and the header `Idempotent-Replayed: true` — including the one-time `accessKey`, so a retry after a lost response does not lose it. Receipts are stored in the `SubmissionReceipt` table for 24 h (lookup by HMAC with the server pepper; response AES-256-GCM-encrypted under a key derived from the raw client key and the pepper) and purged hourly. After 24 h the key is treated as new. If a concurrent claim cannot be resolved after 3 attempts the API returns `409 IN_PROGRESS` (retry is safe). Requests without the header behave exactly as before.
+
+**Report categories** (`category`): `DOMESTIC_VIOLENCE`, `SEXUAL_VIOLENCE`, `HARASSMENT`, `CHILD_ABUSE`, `TRAFFICKING`, `PSYCHOLOGICAL_ABUSE`, `ECONOMIC_ABUSE`, `OTHER`, `DIGITAL_VIOLENCE`, `FORCED_CHILD_MARRIAGE` (last two added 2026-12-05; web only — USSD/SMS keypad numbering is unchanged, basic phones use "Other").
 | GET | /organizations/facets | public | regions and cities. `/organizations` also accepts `city`, `language` |
 | GET/PUT/DELETE | /safety-plan | survivor | encrypted private plan |
 | POST | /responders/apply | public (auth limiter) | creates an untrusted RESPONDER_APPLICANT |

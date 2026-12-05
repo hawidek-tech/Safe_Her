@@ -65,8 +65,10 @@ export const settingsService = {
 
 export const reportService = {
   list: () => get<Report[]>('/reports'),
-  create: (body: Record<string, unknown>) =>
-    post<{ id: string | null; referenceCode: string; accessKey: string | null; status: string; isAnonymous: boolean; createdAt: string }>('/reports', body),
+  /** `idempotencyKey`: the same key on a retry returns the original result instead of creating a duplicate. */
+  create: async (body: Record<string, unknown>, idempotencyKey?: string) =>
+    (await api.post('/reports', body, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined)).data
+      .data as { id: string | null; referenceCode: string; accessKey: string | null; status: string; isAnonymous: boolean; createdAt: string },
   remove: (id: string) => del(`/reports/${id}`),
   lookup: (referenceCode: string, accessKey: string) =>
     post<{ referenceCode: string; category: string; status: string; createdAt: string; updatedAt: string }>('/reports/lookup', { referenceCode, accessKey }),
@@ -103,7 +105,7 @@ export interface ReferralDraft {
 }
 export interface ReferralPreview {
   organization: { id: string; name: string; isDemo: boolean; verificationStatus: string };
-  fields: { serviceCategory: ServiceCategory; displayName: string | null; phone: string | null; message: string | null; preferredContact: string; report: { referenceCode: string; category: string; includesDescription: boolean } | null };
+  fields: { serviceCategory: ServiceCategory; displayName: string | null; phone: string | null; message: string | null; preferredContact: string; report: { referenceCode: string; category: string; incidentPeriod: string | null; region: string | null; description: string | null; includesDescription: boolean } | null };
   phoneAvailable: boolean;
   neverShared: string[];
 }
@@ -142,8 +144,9 @@ export const simulatorService = {
 export const systemService = { status: () => get<SystemStatus>('/system/status') };
 
 export const publicReportService = {
-  create: (body: Record<string, unknown>) =>
-    post<{ referenceCode: string; accessKey: string; status: string; createdAt: string }>('/public/reports', body),
+  create: async (body: Record<string, unknown>, idempotencyKey?: string) =>
+    (await api.post('/public/reports', body, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined)).data
+      .data as { referenceCode: string; accessKey: string; status: string; createdAt: string },
   lookup: (referenceCode: string, accessKey: string) =>
     post<{ referenceCode: string; category: string; status: string; createdAt: string; updatedAt: string }>('/public/reports/lookup', { referenceCode, accessKey }),
   withdraw: (referenceCode: string, accessKey: string) => post('/public/reports/withdraw', { referenceCode, accessKey }),

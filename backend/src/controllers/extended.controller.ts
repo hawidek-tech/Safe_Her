@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import * as responders from '../services/responder.service.js';
 import * as safety from '../services/safety.service.js';
 import * as reports from '../services/reports.service.js';
+import { once, parseIdempotencyKey } from '../services/idempotency.service.js';
 import * as orgs from '../services/organizations.service.js';
 import { systemHealth } from '../services/admin.service.js';
 import { notificationProviders } from '../services/notification.service.js';
@@ -30,8 +31,12 @@ export const systemStatus = async (_req: Request, res: Response) => {
 export const health = async (_req: Request, res: Response) => ok(res, await systemHealth());
 
 // ---------- Public anonymous reporting ----------
-export const publicReport = async (req: Request, res: Response) =>
-  ok(res, await reports.createReport(null, { ...req.body, anonymous: true, wantsFollowUp: false }, 'PUBLIC_WEB'), 201);
+export const publicReport = async (req: Request, res: Response) => {
+  const { value, replayed } = await once('anonymous', parseIdempotencyKey(req.get('Idempotency-Key')), (tx) =>
+    reports.createReport(null, { ...req.body, anonymous: true, wantsFollowUp: false }, 'PUBLIC_WEB', tx));
+  if (replayed) res.set('Idempotent-Replayed', 'true');
+  return ok(res, value, 201);
+};
 export const publicLookup = async (req: Request, res: Response) => ok(res, await reports.lookupAnonymous(req.body.referenceCode, req.body.accessKey));
 export const publicWithdraw = async (req: Request, res: Response) => {
   await reports.withdrawAnonymous(req.body.referenceCode, req.body.accessKey);

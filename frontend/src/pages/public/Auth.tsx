@@ -133,7 +133,7 @@ export function Register() {
   const schema = z.object({
     displayName: z.string().trim().min(1, t('validation.required')).max(80, t('validation.tooLong')),
     email: z.string().email(t('validation.email')),
-    password: z.string().min(10, t('validation.password')).refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), t('validation.password')),
+    password: z.string().min(6, t('validation.password')).refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), t('validation.password')),
     phone: z
       .string()
       .trim()

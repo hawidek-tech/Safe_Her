@@ -20,7 +20,7 @@ export function ResponderApply() {
   const schema = z.object({
     displayName: z.string().trim().min(1, t('validation.required')),
     email: z.string().email(t('validation.email')),
-    password: z.string().min(10, t('validation.password')).refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), t('validation.password')),
+    password: z.string().min(6, t('validation.password')).refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), t('validation.password')),
     type: z.enum(['VOLUNTEER', 'SUPPORT_WORKER']),
     organizationId: z.string().optional(),
     qualifications: z.string().trim().min(20, t('validation.required')).max(2000, t('validation.tooLong')),

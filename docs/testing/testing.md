@@ -1,11 +1,11 @@
 # Testing
 
-All tests use fictional data. Results below are from the run on 2026-12-03.
+All tests use fictional data. Results below are from the run on 2026-12-05.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend integration (Vitest + Supertest, real MySQL `_test` DB) | `cd backend && npm test` | **69 / 69 passed** |
-| Frontend unit (Vitest + Testing Library) | `cd frontend && npm test` | **16 / 16 passed** |
+| Backend integration (Vitest + Supertest, real MySQL `_test` DB) | `cd backend && npm test` | **108 / 108 passed** (incl. migrations, idempotency receipts, security-audit regressions, deletion policy, password/SafeWord rules) |
+| Frontend unit (Vitest + Testing Library) | `cd frontend && npm test` | **62 / 62 passed** (incl. drafts, deletion wording, landing awareness card, voice cancel countdown, honest basic-phone status) |
 | End-to-end browser scenarios A–G (headless Chrome) | `cd e2e && npm install && npm test` (servers running, demo seed) | **7 / 7 passed, 0 console errors** |
 | Type checks | `npm run typecheck` (backend) · `npx tsc -b` (frontend) | 0 errors |
 | Production builds | `npm run build` in both | succeed |
@@ -34,3 +34,6 @@ All tests use fictional data. Results below are from the run on 2026-12-03.
 
 ## Not yet tested
 Live telecom/push providers; native Kotlin/Swift (not compiled here); Socket.IO disconnect on revocation (by code review only); real screen readers on devices; translation quality with native speakers; load testing.
+
+
+Launch-readiness checks (layout scans, keyboard/accessible names, dependency audit, browser scripts) and their results: [`docs/launch/SAFEHER_PILOT_TEST_PLAN.md`](../launch/SAFEHER_PILOT_TEST_PLAN.md).

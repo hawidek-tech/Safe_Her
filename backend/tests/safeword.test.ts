@@ -18,11 +18,12 @@ describe('SafeWord (voice activation) validation', () => {
     expect(res.body.data.voice.enabled).toBe(false);
   });
 
-  it('rejects a one-word phrase with a specific message', async () => {
+  it('accepts a one-word phrase (minimum changed from 2 to 1 word) and allows enabling with it', async () => {
     const c = await newSurvivor();
-    const res = await voice(c, { phrase: 'umbrella' });
-    expect(res.status).toBe(400);
-    expect(detail(res, 'phrase')).toMatch(/at least two words/);
+    const res = await voice(c, { phrase: 'Umbrella' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.voice.phrase).toBe('umbrella');
+    expect((await voice(c, { enabled: true })).body.data.voice.enabled).toBe(true);
   });
 
   it('accepts a two-word phrase', async () => {
@@ -37,8 +38,10 @@ describe('SafeWord (voice activation) validation', () => {
     const res = await voice(c, { phrase: '   blue \t   umbrella   ' });
     expect(res.status).toBe(200);
     expect(res.body.data.voice.phrase).toBe('blue umbrella');
-    // Only spaces between letters: still one word after normalisation
-    expect((await voice(c, { phrase: '   umbrella    ' })).status).toBe(400);
+    // Surrounding spaces around one word are trimmed; one word is valid
+    const one = await voice(c, { phrase: '   umbrella    ' });
+    expect(one.status).toBe(200);
+    expect(one.body.data.voice.phrase).toBe('umbrella');
   });
 
   it('enforces the 60-character maximum after normalisation', async () => {
@@ -65,8 +68,8 @@ describe('SafeWord (voice activation) validation', () => {
     const res = await voice(c, { enabled: true });
     expect(res.status).toBe(400);
     expect(detail(res, 'enabled')).toMatch(/Save a SafeWord/);
-    // An invalid phrase in the same request does not help
-    expect((await voice(c, { enabled: true, phrase: 'one' })).status).toBe(400);
+    // An invalid phrase in the same request does not help (one word is valid now, so use one over 60 characters)
+    expect((await voice(c, { enabled: true, phrase: `${'a'.repeat(30)} ${'b'.repeat(30)}` })).status).toBe(400);
     const s = await prisma.voiceTriggerSettings.findUniqueOrThrow({ where: { userId: c.userId } });
     expect(s.enabled).toBe(false);
     // With a saved phrase it works, and consent is recorded

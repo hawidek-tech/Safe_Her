@@ -64,7 +64,7 @@ export async function updateVoiceSettings(
   const hasPhraseAfter = data.phrase !== undefined ? !removingPhrase : !!before.phraseEnc;
   if (data.enabled === true && !hasPhraseAfter) {
     throw ApiError.badRequest('Some fields need attention', [
-      { path: 'enabled', message: 'Save a SafeWord of at least two words before turning on voice activation' },
+      { path: 'enabled', message: 'Save a SafeWord before turning on voice activation' },
     ]);
   }
   const enabled = removingPhrase ? false : data.enabled;

@@ -18,6 +18,15 @@
 ## Offline
 Safety information, emergency numbers and the last saved directory work offline after one online visit (production build). Alerts, location sharing, referrals, the assistant and responder requests need a connection.
 
+- Lazy-loaded pages are prefetched on idle after the first visit (skipped when the browser's Data Saver is on). Until that has happened once online, those pages cannot open offline; the app then shows offline-safe links instead of a blank page.
+- Offline report drafts are sent only while SafeHer is open (no background sync); a submission is not "Submitted" until the server confirms it.
+
+## Duplicate-submission receipts
+Receipts are stored in the database (table `SubmissionReceipt`) and survive restarts and multiple instances. They are kept for **24 hours**: a retry of the same submission more than 24 h later (e.g. a device that stayed offline after a lost response) is treated as new and could create a second report.
+
+## Account deletion (policy decision 2026-12-05 — to be reviewed by an Ethiopian data-protection/legal specialist)
+Deleting an account removes sign-in, trusted contacts, alerts and their location data, recordings, safety plan, referrals and consent history. **Submitted reports are not deleted**: they are unlinked from the account and kept with their content (description, region, incident period) for the retention period, and authorised administrators can still open them through the reason-gated, audited view. Audit history is kept (actor removed). Survivors are told this before confirming and are pointed to delete reports first in My reports.
+
 ## Messaging
 In demo mode every SMS, push, voice and IVR interaction is simulated. Real delivery depends on networks and can fail or be delayed. Push providers only confirm acceptance, so push is never shown as "Delivered".
 

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { cancelWindowFor } from '../utils/safeword';
 import { useNavigate } from 'react-router-dom';
 import { Phone, Siren, WifiOff } from 'lucide-react';
 import { emergencyService, settingsService, type LocationPayload } from '../services';
@@ -179,7 +180,7 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (shareLocation) geoPromise.current = getLocationOnce(8000);
-      const wait = settings?.device.cancelWindowSeconds ?? 5;
+      const wait = cancelWindowFor(trig, settings?.device.cancelWindowSeconds);
       if (wait <= 0) {
         send(trig);
         return;
@@ -280,7 +281,6 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
           <p className="flex items-center gap-2 text-ink-soft">
             <WifiOff className="size-5" /> {t('sos.failedHelp')}
           </p>
-          <p className="text-sm text-ink-soft">SMS: HELP → SafeHer (pilot)</p>
           <div className="flex gap-2">
             <a href="tel:991" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ember-600 font-semibold text-white">
               <Phone className="size-4" /> {t('sos.callPolice')}
@@ -289,6 +289,7 @@ export function EmergencyProvider({ children }: { children: ReactNode }) {
               {t('sos.callAmbulance')}
             </a>
           </div>
+          <p className="text-xs text-ink-faint">{t('safety.numbersNote')}</p>
         </div>
       </Modal>
     </Ctx.Provider>

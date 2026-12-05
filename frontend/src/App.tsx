@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { Spinner } from './components/ui';
 import PublicLayout from './layouts/PublicLayout';
@@ -6,20 +6,69 @@ import DashboardLayout from './layouts/DashboardLayout';
 import { GuestOnly, ProtectedRoute } from './routes/ProtectedRoute';
 import { EmergencyProvider } from './contexts/EmergencyContext';
 import { useQuickExitShortcut } from './hooks/misc';
+import { useAuth } from './contexts/AuthContext';
+// Eager: needed instantly or without internet (landing, danger help, offline safety info, SOS).
 import Landing from './pages/public/Landing';
 import { About, NotFound, Privacy } from './pages/public/InfoPages';
-import { Login, Register } from './pages/public/Auth';
 import { PublicServices, SafetyInfo, Simulator, Track } from './pages/public/PublicTools';
-import Dashboard from './pages/survivor/Dashboard';
+import { GetHelp, SilentSignals } from './pages/public/GetHelp';
 import Emergency from './pages/survivor/Emergency';
-import Contacts from './pages/survivor/Contacts';
-import { NewReport, Reports } from './pages/survivor/Reports';
-import { Assistant, Referrals, Services } from './pages/survivor/SupportPages';
-import Settings from './pages/survivor/Settings';
-import SafetyPlan from './pages/survivor/SafetyPlan';
-import { PublicReport, TrackReport } from './pages/public/PublicReport';
-import { DigitalSafety, NearbyHelp } from './pages/public/HelpPages';
-import { ResponderApply } from './pages/responder/Responder';
+
+// Lazy: loaded on demand, then prefetched on idle (see usePrefetch) so the service worker caches them for offline use.
+const publicChunks = {
+  auth: () => import('./pages/public/Auth'),
+  report: () => import('./pages/public/PublicReport'),
+  help: () => import('./pages/public/HelpPages'),
+  learn: () => import('./pages/public/Learn'),
+  kids: () => import('./pages/public/Kids'),
+  responder: () => import('./pages/responder/Responder'),
+};
+const survivorChunks = {
+  dashboard: () => import('./pages/survivor/Dashboard'),
+  contacts: () => import('./pages/survivor/Contacts'),
+  reports: () => import('./pages/survivor/Reports'),
+  support: () => import('./pages/survivor/SupportPages'),
+  settings: () => import('./pages/survivor/Settings'),
+  plan: () => import('./pages/survivor/SafetyPlan'),
+};
+const Login = lazy(() => publicChunks.auth().then((m) => ({ default: m.Login })));
+const Register = lazy(() => publicChunks.auth().then((m) => ({ default: m.Register })));
+const PublicReport = lazy(() => publicChunks.report().then((m) => ({ default: m.PublicReport })));
+const TrackReport = lazy(() => publicChunks.report().then((m) => ({ default: m.TrackReport })));
+const DigitalSafety = lazy(() => publicChunks.help().then((m) => ({ default: m.DigitalSafety })));
+const NearbyHelp = lazy(() => publicChunks.help().then((m) => ({ default: m.NearbyHelp })));
+const Learn = lazy(publicChunks.learn);
+const Kids = lazy(publicChunks.kids);
+const ResponderApply = lazy(() => publicChunks.responder().then((m) => ({ default: m.ResponderApply })));
+const Dashboard = lazy(survivorChunks.dashboard);
+const Contacts = lazy(survivorChunks.contacts);
+const Reports = lazy(() => survivorChunks.reports().then((m) => ({ default: m.Reports })));
+const NewReport = lazy(() => survivorChunks.reports().then((m) => ({ default: m.NewReport })));
+const Services = lazy(() => survivorChunks.support().then((m) => ({ default: m.Services })));
+const Referrals = lazy(() => survivorChunks.support().then((m) => ({ default: m.Referrals })));
+const Assistant = lazy(() => survivorChunks.support().then((m) => ({ default: m.Assistant })));
+const Settings = lazy(survivorChunks.settings);
+const SafetyPlan = lazy(survivorChunks.plan);
+
+/**
+ * After the first render, quietly download the lazy pages on idle so they open instantly and work offline
+ * (the service worker caches them). Skipped when the browser asks to save data.
+ */
+function usePrefetch(role?: string) {
+  useEffect(() => {
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (nav.connection?.saveData) return;
+    const chunks = [...Object.values(publicChunks), ...(role === 'SURVIVOR' ? Object.values(survivorChunks) : [])];
+    const run = () => chunks.forEach((load) => load().catch(() => undefined));
+    const w = window as Window & { requestIdleCallback?: Window['requestIdleCallback'] };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 5000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(run, 2000);
+    return () => clearTimeout(id);
+  }, [role]);
+}
 // Staff portals are lazy-loaded so survivors never download charting/admin code.
 const org = () => import('./pages/org/OrgPages');
 const adm = () => import('./pages/admin/AdminPages');
@@ -49,6 +98,7 @@ function SurvivorShell() {
 
 export default function App() {
   useQuickExitShortcut();
+  usePrefetch(useAuth().user?.role);
   return (
     <Suspense fallback={<Spinner />}>
     <Routes>
@@ -64,6 +114,10 @@ export default function App() {
         <Route path="help-nearby" element={<NearbyHelp />} />
         <Route path="digital-safety" element={<DigitalSafety />} />
         <Route path="responders/apply" element={<ResponderApply />} />
+        <Route path="get-help" element={<GetHelp />} />
+        <Route path="silent-signals" element={<SilentSignals />} />
+        <Route path="learn" element={<Learn />} />
+        <Route path="kids" element={<Kids />} />
         <Route element={<GuestOnly />}>
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />

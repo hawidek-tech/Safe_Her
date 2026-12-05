@@ -5,6 +5,7 @@ import * as emergency from '../services/emergency.service.js';
 import * as audio from '../services/audio.service.js';
 import * as settings from '../services/settings.service.js';
 import * as reports from '../services/reports.service.js';
+import { once, parseIdempotencyKey } from '../services/idempotency.service.js';
 import * as referrals from '../services/referrals.service.js';
 import * as assistant from '../services/assistant/index.js';
 
@@ -65,7 +66,13 @@ export const updateDevice = async (req: Request, res: Response) => ok(res, await
 export const updateVoice = async (req: Request, res: Response) => ok(res, await settings.updateVoiceSettings(uid(req), req.body));
 
 // Reports
-export const createReport = async (req: Request, res: Response) => ok(res, await reports.createReport(uid(req), req.body), 201);
+export const createReport = async (req: Request, res: Response) => {
+  // Anonymous submissions use a shared scope so the receipt is not keyed to the account.
+  const scope = req.body.anonymous ? 'anonymous' : `user:${uid(req)}`;
+  const { value, replayed } = await once(scope, parseIdempotencyKey(req.get('Idempotency-Key')), (tx) => reports.createReport(uid(req), req.body, 'WEB', tx));
+  if (replayed) res.set('Idempotent-Replayed', 'true');
+  return ok(res, value, 201);
+};
 export const listReports = async (req: Request, res: Response) => ok(res, await reports.listMyReports(uid(req)));
 export const getReport = async (req: Request, res: Response) => ok(res, await reports.getMyReport(uid(req), pid(req)));
 export const deleteReport = async (req: Request, res: Response) => {

@@ -65,6 +65,10 @@ export function ReferralFlow({ org, onClose }: { org: Organization; onClose: () 
         ['message', preview.fields.message],
         ['preferredContact', preview.fields.preferredContact === 'PHONE' ? t('referral.viaPhone') : t('referral.viaPlatform')],
         ['report', preview.fields.report ? `${preview.fields.report.referenceCode} · ${t(`reports.category.${preview.fields.report.category}`)}` : null],
+        // Everything from the attached report that the organisation will see (security audit F2).
+        ['reportPeriod', preview.fields.report?.incidentPeriod ? t(`newReport.periods.${preview.fields.report.incidentPeriod}`) : null],
+        ['reportRegion', preview.fields.report?.region ?? null],
+        ['reportDescription', preview.fields.report?.description ?? null],
       ] as const)
     : [];
 

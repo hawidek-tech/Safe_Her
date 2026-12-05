@@ -304,6 +304,9 @@ enum ReportCategory {
   PSYCHOLOGICAL_ABUSE
   ECONOMIC_ABUSE
   OTHER
+  // Added 2026-12-05. Appended (never reordered) so the MySQL ENUM change is additive.
+  DIGITAL_VIOLENCE
+  FORCED_CHILD_MARRIAGE
 }
 
 enum ReportStatus {
@@ -594,4 +597,19 @@ model CallbackRequest {
 
   @@index([status, createdAt])
   @@index([phoneHash])
+}
+
+/// Duplicate-submission receipts for report creation (security audit P1, added 2026-12-05).
+/// No relation to reports or users: the reference and one-time access key exist only inside `responseEnc`,
+/// encrypted under a key derived from the client's raw Idempotency-Key AND the server pepper.
+/// Rows expire after 24 h and are purged by the hourly retention job.
+model SubmissionReceipt {
+  /// HMAC-SHA256(HASH_PEPPER, "receipt:<scope>:<key>") — the raw key is never stored.
+  keyHash     String   @id @db.Char(64)
+  /// Null only inside the creating transaction (never visible to other transactions).
+  responseEnc String?  @db.Text
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([expiresAt])
 }

@@ -240,6 +240,7 @@ export default function Emergency() {
                     <a href="tel:991" className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ember-600 px-4 font-semibold text-white"><Phone className="size-4" />{t('sos.callPolice')}</a>
                     <a href="tel:907" className="inline-flex h-10 items-center rounded-lg border border-ember-100 bg-white px-4 font-semibold text-ember-700">{t('sos.callAmbulance')}</a>
                   </div>
+                  <p className="mt-2 text-xs text-ink-faint">{t('safety.numbersNote')}</p>
                 </Alert>
               )}
               {active.notifications.length > 0 && <Timeline ev={active} />}
@@ -348,6 +349,7 @@ export default function Emergency() {
               <a href="tel:991" className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-ember-600 font-semibold text-white"><Phone className="size-4" />991</a>
               <a href="tel:907" className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-ember-100 bg-white font-semibold text-ember-700">907</a>
             </div>
+            <p className="mt-2 text-xs text-ink-faint">{t('safety.numbersNote')}</p>
           </Card>
         </div>
       </div>

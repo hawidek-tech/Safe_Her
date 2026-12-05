@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n';
 import { ReadAloud, Tibeb } from '../../components/brand';
 import { SERVICE_CATEGORIES } from '../../types';
 import { CATEGORY_ICONS } from '../../components/categoryIcons';
+import { useIsDemo } from '../../contexts/SystemContext';
 
 /** Abstract, non-literal illustration: overlapping circles = community and support. No victim imagery. */
 function HeroArt() {
@@ -55,6 +56,7 @@ function EntryCard({ to, icon, title, body, tone, cta }: { to: string; icon: Rea
 
 export default function Landing() {
   const { t, raw } = useI18n();
+  const isDemo = useIsDemo();
   const features = [
     { k: 'sos', icon: <Siren />, tone: 'bg-ember-50 text-ember-600' },
     { k: 'report', icon: <FileLock2 />, tone: 'bg-plum-50 text-plum-700' },
@@ -77,12 +79,23 @@ export default function Landing() {
             <h1 className="text-[2.5rem] font-semibold leading-[1.06] text-ink sm:text-6xl">{t('landing.title')}</h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-soft">{t('landing.subtitle')}</p>
             <ReadAloud className="-ml-2 mt-3" text={`${t('landing.title')} ${t('landing.subtitle')} ${t('landing.dangerTitle')} ${t('landing.dangerBody')}`} />
-            <div className="mt-6 grid gap-3 sm:grid-cols-1 lg:max-w-xl">
-              <EntryCard to="/dashboard/emergency" cta icon={<Siren />} tone="bg-white text-ember-600" title={t('landing2.entryEmergency')} body={t('landing2.entryEmergencyBody')} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <EntryCard to="/report" icon={<FileLock2 />} tone="bg-plum-50 text-plum-700" title={t('landing2.entryReport')} body={t('landing2.entryReportBody')} />
-                <EntryCard to="/services" icon={<HeartHandshake />} tone="bg-rose-50 text-rose-700" title={t('landing2.entryDirectory')} body={t('landing2.entryDirectoryBody')} />
+            {/* Simple Help: one tap, no account needed. */}
+            <section aria-labelledby="simple-help" className="mt-6 lg:max-w-xl">
+              <h2 id="simple-help" className="font-sans text-xl font-bold tracking-normal text-ink">{t('simpleHelp.title')}</h2>
+              <p className="mb-3 text-sm text-ink-faint">{t('simpleHelp.intro')}</p>
+              <div className="grid gap-3">
+                <EntryCard to="/get-help#danger" cta icon={<Siren />} tone="bg-white text-ember-600" title={t('simpleHelp.danger')} body={t('simpleHelp.dangerBody')} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <EntryCard to="/report" icon={<FileLock2 />} tone="bg-plum-50 text-plum-700" title={t('simpleHelp.report')} body={t('simpleHelp.reportBody')} />
+                  <EntryCard to="/get-help#unsafe" icon={<Lock />} tone="bg-plum-50 text-plum-700" title={t('simpleHelp.unsafe')} body={t('simpleHelp.unsafeBody')} />
+                  <EntryCard to="/get-help#talk" icon={<HeartHandshake />} tone="bg-rose-50 text-rose-700" title={t('simpleHelp.talk')} body={t('simpleHelp.talkBody')} />
+                  <EntryCard to="/help-nearby" icon={<MapPinned />} tone="bg-ok-bg text-ok" title={t('simpleHelp.near')} body={t('simpleHelp.nearBody')} />
+                </div>
               </div>
+            </section>
+            {/* GBV Awareness: open to everyone, no account needed. Reuses the existing /learn page. */}
+            <div className="mt-3 lg:max-w-xl">
+              <EntryCard to="/learn" icon={<BookHeart />} tone="bg-rose-50 text-rose-700" title={t('simpleHelp.learnTitle')} body={t('simpleHelp.learnBody')} />
             </div>
           </div>
           <div className="hidden justify-center lg:flex">
@@ -103,9 +116,12 @@ export default function Landing() {
               <p className="mt-1 max-w-2xl text-ink-soft">{t('landing.dangerBody')}</p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <a href="tel:991" className="inline-flex h-11 items-center gap-2 rounded-xl bg-ember-600 px-5 font-semibold text-white hover:bg-ember-700"><Phone className="size-4" /> 991</a>
-            <a href="tel:907" className="inline-flex h-11 items-center gap-2 rounded-xl border border-ember-100 bg-white px-5 font-semibold text-ember-700">907</a>
+          <div className="sm:max-w-[16rem]">
+            <div className="flex gap-2">
+              <a href="tel:991" className="inline-flex h-11 items-center gap-2 rounded-xl bg-ember-600 px-5 font-semibold text-white hover:bg-ember-700"><Phone className="size-4" /> 991</a>
+              <a href="tel:907" className="inline-flex h-11 items-center gap-2 rounded-xl border border-ember-100 bg-white px-5 font-semibold text-ember-700">907</a>
+            </div>
+            <p className="mt-2 text-xs text-ink-faint">{t('safety.numbersNote')}</p>
           </div>
         </div>
       </section>
@@ -177,15 +193,37 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Learning: GBV awareness + SafeHer Kids */}
+      <section className="mx-auto mb-6 grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-2">
+        <Link to="/learn" className="card group p-7 transition-shadow hover:shadow-[var(--shadow-lift)]">
+          <BookHeart className="size-8 text-plum-600" />
+          <h2 className="mt-3 text-2xl font-semibold">{t('learn.title')}</h2>
+          <p className="mt-2 leading-relaxed text-ink-soft">{t('learn.intro')}</p>
+          <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-plum-700">{t('nav.learn')} <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+        </Link>
+        <Link to="/kids" className="card group bg-rose-50/50 p-7 transition-shadow hover:shadow-[var(--shadow-lift)]">
+          <span className="text-3xl" aria-hidden>🌈⭐</span>
+          <h2 className="mt-3 text-2xl font-semibold">{t('kids.title')} — {t('kids.tagline')}</h2>
+          <p className="mt-2 leading-relaxed text-ink-soft">{t('kids.intro')}</p>
+          <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-plum-700">{t('nav.kids')} <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+        </Link>
+      </section>
+
       {/* Feature phones + organisations */}
       <section className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-2">
         <div className="card p-7">
           <Smartphone className="size-8 text-plum-600" />
           <h2 className="mt-3 text-2xl font-semibold">{t('landing2.phoneTitle')}</h2>
           <p className="mt-2 leading-relaxed text-ink-soft">{t('landing2.phoneBody')}</p>
-          <div className="mt-4 flex flex-wrap gap-2 font-mono text-sm">
-            {['*000#', 'SMS: HELP', 'SMS: REPORT', 'SMS: CALLBACK'].map((x) => <span key={x} className="rounded-lg bg-plum-50 px-3 py-1.5 text-plum-800">{x}</span>)}
-          </div>
+          {/* Placeholder codes are shown only in demo mode and labelled: they do not work on real phones (launch audit). */}
+          {isDemo && (
+            <>
+              <p className="mt-4 text-sm font-semibold text-warn">{t('basicPhone.simulatorOnly')}</p>
+              <div className="mt-2 flex flex-wrap gap-2 font-mono text-sm">
+                {['*000#', 'SMS: HELP', 'SMS: REPORT', 'SMS: CALLBACK'].map((x) => <span key={x} className="rounded-lg bg-plum-50 px-3 py-1.5 text-plum-800">{x}</span>)}
+              </div>
+            </>
+          )}
         </div>
         <div className="card p-7">
           <UsersRound className="size-8 text-rose-700" />

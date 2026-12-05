@@ -5,6 +5,7 @@ import { initRealtime } from './realtime/socket.js';
 import { prisma } from './db/prisma.js';
 import { purgeExpiredAudio } from './services/audio.service.js';
 import { purgeExpiredReports } from './services/reports.service.js';
+import { purgeExpiredReceipts } from './services/idempotency.service.js';
 import { expireOffersJob } from './services/responder.service.js';
 import { retentionState } from './services/admin.service.js';
 import { notificationProviders } from './services/notification.service.js';
@@ -16,12 +17,12 @@ initRealtime(server);
 
 async function retentionJob() {
   try {
-    const [audio, reports] = await Promise.all([purgeExpiredAudio(), purgeExpiredReports()]);
+    const [audio, reports, receipts] = await Promise.all([purgeExpiredAudio(), purgeExpiredReports(), purgeExpiredReceipts()]);
     const sessions = await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 86400_000) } } });
     await expireOffersJob();
     retentionState.lastRun = new Date();
-    if (audio || reports || sessions.count) {
-      console.log(`[retention] purged audio=${audio} reports=${reports} sessions=${sessions.count}`);
+    if (audio || reports || receipts || sessions.count) {
+      console.log(`[retention] purged audio=${audio} reports=${reports} receipts=${receipts} sessions=${sessions.count}`);
     }
   } catch (e) {
     console.error('[retention] failed:', e instanceof Error ? e.message : e);
@@ -44,6 +45,14 @@ async function startupChecks() {
   console.log(`[startup] assistant: ${assistantInfo().provider} · simulator: ${env.ENABLE_SIMULATOR ? 'enabled' : 'disabled'}`);
   if (env.APP_MODE === 'production' && (p.SMS.simulated || p.PUSH.simulated)) {
     console.warn('[startup] WARNING: production mode with simulated messaging — alerts will NOT reach contacts. Configure providers.');
+  }
+  // Security audit F8: flag deployment settings that would expose session cookies or survivor traffic.
+  if (env.NODE_ENV === 'production' || env.APP_MODE === 'production') {
+    if (!env.COOKIE_SECURE) console.warn('[startup] WARNING: COOKIE_SECURE is off — session cookies could be sent over plain HTTP. Set COOKIE_SECURE=true behind HTTPS.');
+    for (const [k, v] of [['FRONTEND_ORIGIN', env.FRONTEND_ORIGIN], ['PUBLIC_APP_URL', env.PUBLIC_APP_URL]] as const) {
+      if (!v.startsWith('https://')) console.warn(`[startup] WARNING: ${k} is not https:// — location links and cookies need HTTPS in production.`);
+    }
+    if (env.ENABLE_SIMULATOR) console.warn('[startup] WARNING: ENABLE_SIMULATOR requested in production (it is forced off).');
   }
 }
 

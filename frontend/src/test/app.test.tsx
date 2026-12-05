@@ -101,6 +101,14 @@ describe('voice phrase matching', () => {
   it('does not match partial or unrelated speech', () => {
     expect(matchesPhrase('the umbrella is blue', 'blue umbrella')).toBe(false);
     expect(matchesPhrase('blue', 'blue umbrella')).toBe(false);
+  });
+  it('one-word SafeWord: matches only the whole word, never part of another word', () => {
+    expect(matchesPhrase('Please, Umbrella!', 'umbrella')).toBe(true);
+    expect(matchesPhrase('i need help now', 'help')).toBe(true);
+    expect(matchesPhrase('that was helpful', 'help')).toBe(false);
+    expect(matchesPhrase('i listen often', 'ten')).toBe(false);
+    expect(matchesPhrase('ጃንጥላ።', 'ጃንጥላ')).toBe(true);
+    expect(matchesPhrase('', 'umbrella')).toBe(false);
     expect(matchesPhrase('anything', '')).toBe(false);
   });
 });

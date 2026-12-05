@@ -39,8 +39,8 @@ React 19 + TypeScript + Vite + Tailwind v4 frontend · Express + TypeScript + Pr
 
 ```
 SafeHer/
-├── backend/   Express API · prisma/ (schema, 3 migrations, seed) · tests/ (69 integration tests)
-├── frontend/  React app · src/i18n (typed dictionaries + ext/) · src/test (16 unit tests)
+├── backend/   Express API · prisma/ (schema, 5 migrations, seed) · tests/ (108 integration tests)
+├── frontend/  React app · src/i18n (typed dictionaries + ext/) · src/test (62 unit tests)
 ├── e2e/       browser scenarios A–G (puppeteer-core + local Chrome)
 ├── mobile/    Kotlin / Swift reference integrations
 └── docs/      audit · architecture · api · security · testing · deployment · integrations · limitations
@@ -93,14 +93,16 @@ npm ≥ 11 may warn that install scripts were skipped. Running `npx prisma gener
 | Where | Command | Purpose |
 |---|---|---|
 | backend | `npm run dev` / `npm run build && npm start` | develop / production |
-| backend | `npm test` | 69 integration tests (empties the `_test` DB only) |
+| backend | `npm test` | 108 integration tests (empties the `_test` DB only) |
 | backend | `npm run typecheck` | types |
 | backend | `npx prisma migrate deploy` · `npm run db:seed` | migrate / seed |
-| frontend | `npm run dev` · `npm run build` · `npm test` | develop / build / 16 unit tests |
+| frontend | `npm run dev` · `npm run build` · `npm test` | develop / build / 62 unit tests |
 | e2e | `npm install && npm test` | scenarios A–G (both servers running) |
 
 ## Documentation
-[Initial audit](docs/audit/INITIAL_AUDIT.md) · [Error tracker](docs/audit/ERROR_TRACKER.md) · [Architecture](docs/architecture/overview.md) · [API](docs/api/endpoints.md) · [Security review](docs/security/SECURITY_REVIEW.md) · [Privacy model](docs/security/PRIVACY_MODEL.md) · [Threat model](docs/security/THREAT_MODEL.md) · [Testing](docs/testing/testing.md) · [Deployment](docs/deployment/DEPLOYMENT.md) · [Integrations](docs/integrations/INTEGRATION_STATUS.md) · [Limitations](docs/limitations/PLATFORM_LIMITATIONS.md) · [Mobile](mobile/README.md)
+**Launch pack:** [Readiness audit](docs/launch/SAFEHER_LAUNCH_READINESS_AUDIT.md) · [Feature status](docs/launch/SAFEHER_FEATURE_STATUS.md) · [Security findings](docs/launch/SAFEHER_SECURITY_FINDINGS.md) · [Privacy & safety review](docs/launch/SAFEHER_PRIVACY_AND_SAFETY_REVIEW.md) · [Deployment checklist](docs/launch/SAFEHER_PRODUCTION_DEPLOYMENT_CHECKLIST.md) · [Pilot test plan](docs/launch/SAFEHER_PILOT_TEST_PLAN.md)
+
+[Initial audit](docs/audit/INITIAL_AUDIT.md) · [Security audit 2026-12-05](docs/audit/SECURITY_AUDIT_2026-12-05.md) · [Error tracker](docs/audit/ERROR_TRACKER.md) · [Architecture](docs/architecture/overview.md) · [API](docs/api/endpoints.md) · [Security review](docs/security/SECURITY_REVIEW.md) · [Privacy model](docs/security/PRIVACY_MODEL.md) · [Threat model](docs/security/THREAT_MODEL.md) · [Testing](docs/testing/testing.md) · [Deployment](docs/deployment/DEPLOYMENT.md) · [Integrations](docs/integrations/INTEGRATION_STATUS.md) · [Limitations](docs/limitations/PLATFORM_LIMITATIONS.md) · [Mobile](mobile/README.md)
 
 ## Known limitations before production
 Live telecom and push providers, real verified organisations and responders (with partner vetting), native-speaker review of the translations, KMS-based key management, a shared rate-limit store for multiple instances, a penetration test, a data-protection impact assessment, and device testing with screen readers.

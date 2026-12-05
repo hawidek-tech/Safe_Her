@@ -5,6 +5,7 @@ import {
   MessageCircleHeart, NotebookPen, PhoneIncoming, ScrollText, Settings, ShieldAlert, ShieldCheck, Siren, Smartphone, UserCog, Users, Wifi, X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { RouteBoundary } from '../components/RouteBoundary';
 import { useAuth } from '../contexts/AuthContext';
 import { LanguageSwitcher, Logo, OfflineBanner, QuickExitButton, TranslationNote } from '../components/brand';
 import { Badge, cx } from '../components/ui';
@@ -133,7 +134,10 @@ export default function DashboardLayout() {
             <button className="grid size-10 place-items-center rounded-xl border border-line bg-white" onClick={() => setOpen(true)} aria-label={t('common.menu')} aria-expanded={open}>
               <Menu className="size-5" />
             </button>
-            <Logo to="/" compact />
+            {/* Below 360px the logo makes room so SOS and Quick exit are never pushed off-screen (launch audit L1). */}
+            <span className="hidden min-[360px]:block">
+              <Logo to="/" compact />
+            </span>
           </div>
           <div className="hidden lg:block" />
           <div className="flex items-center gap-2">
@@ -170,7 +174,9 @@ export default function DashboardLayout() {
         )}
 
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-          <Outlet />
+          <RouteBoundary>
+            <Outlet />
+          </RouteBoundary>
         </main>
         <footer className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
           <TranslationNote />

@@ -232,8 +232,10 @@ describe('safety plan, directory, system status', () => {
 describe('rate limiting design (A-17)', () => {
   it('keys signed-in traffic by session and never blocks SOS activation through the general limiter', async () => {
     const { rateKey, isProtectedFromGeneralLimit } = await import('../src/middleware/security.js');
-    const a = { cookies: { sh_session: 'token-a' }, ip: '10.0.0.1' } as never;
-    const b = { cookies: { sh_session: 'token-b' }, ip: '10.0.0.1' } as never;
+    const { signSessionToken } = await import('../src/middleware/auth.js');
+    // Real (signed) sessions — since security audit F1, unsigned cookie values no longer earn their own bucket.
+    const a = { cookies: { sh_session: signSessionToken('00000000-0000-4000-8000-00000000000a', 'user-a') }, ip: '10.0.0.1' } as never;
+    const b = { cookies: { sh_session: signSessionToken('00000000-0000-4000-8000-00000000000b', 'user-b') }, ip: '10.0.0.1' } as never;
     expect(rateKey(a)).not.toBe(rateKey(b)); // same shared IP, different people
     expect(rateKey({ cookies: {}, ip: '10.0.0.1' } as never)).toMatch(/^ip:/);
     expect(isProtectedFromGeneralLimit({ method: 'POST', path: '/emergencies' } as never)).toBe(true);

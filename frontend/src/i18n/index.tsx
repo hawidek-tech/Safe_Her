@@ -7,6 +7,10 @@ import enExt, { type ExtDict } from './ext/en';
 import amExt from './ext/am';
 import omExt from './ext/om';
 import tiExt from './ext/ti';
+import enHelp, { type HelpDict } from './help/en';
+import amHelp from './help/am';
+import omHelp from './help/om';
+import tiHelp from './help/ti';
 
 export type Lang = 'en' | 'am' | 'om' | 'ti';
 
@@ -17,7 +21,7 @@ export const LANGUAGES: { code: Lang; native: string; english: string; speech: s
   { code: 'ti', native: 'ትግርኛ', english: 'Tigrinya', speech: 'ti-ET', locale: 'ti-ET' },
 ];
 
-type FullDict = Dict & ExtDict;
+type FullDict = Dict & ExtDict & HelpDict;
 
 /** Deep merge so extension files can add keys inside existing sections (e.g. nav, services.category). */
 function merge<T>(base: unknown, ext: unknown): T {
@@ -29,12 +33,12 @@ function merge<T>(base: unknown, ext: unknown): T {
   return out as T;
 }
 
-const en = merge<FullDict>(enBase, enExt);
+const en = merge<FullDict>(merge<FullDict>(enBase, enExt), enHelp);
 export const DICTS: Record<Lang, FullDict> = {
   en,
-  am: merge<FullDict>(am, amExt),
-  om: merge<FullDict>(om, omExt),
-  ti: merge<FullDict>(ti, tiExt),
+  am: merge<FullDict>(merge<FullDict>(am, amExt), amHelp),
+  om: merge<FullDict>(merge<FullDict>(om, omExt), omHelp),
+  ti: merge<FullDict>(merge<FullDict>(ti, tiExt), tiHelp),
 };
 const STORAGE_KEY = 'sh_lang';
 

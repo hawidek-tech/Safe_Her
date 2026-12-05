@@ -6,7 +6,7 @@ import morgan from 'morgan';
 import { env, isTest } from './config/env.js';
 import { buildRoutes } from './routes/index.js';
 import { csrfProtection, generalLimiter } from './middleware/security.js';
-import { errorHandler, notFoundHandler } from './middleware/error.js';
+import { errorHandler, notFoundHandler, redactPath } from './middleware/error.js';
 
 export function createApp() {
   const app = express();
@@ -25,9 +25,9 @@ export function createApp() {
   app.use(express.urlencoded({ extended: false, limit: '20kb' })); // telecom gateways post form-encoded data
   app.use(cookieParser());
 
-  // Log method, path and status only — never bodies, query strings or IPs (survivor privacy).
+  // Log method, path and status only — never bodies, query strings, IPs or location-link tokens (survivor privacy).
+  morgan.token('url[pathname]', (req) => redactPath(req.url ?? ''));
   if (!isTest) app.use(morgan(':method :url[pathname] :status :response-time ms'));
-  morgan.token('url[pathname]', (req) => (req.url ?? '').split('?')[0]);
 
   app.use('/api', generalLimiter);
   // Gateways authenticate with a shared key instead of cookies, so CSRF doesn't apply to them.

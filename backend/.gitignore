@@ -1,5 +1,6 @@
 node_modules
 dist
 .env
-storage/
+# Audio data folder only (anchored). An unanchored 'storage/' also ignored src/integrations/storage/.
+/storage/
 coverage

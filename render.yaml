@@ -1,0 +1,54 @@
+# Render Blueprint for the SafeHer API (backend only; the frontend is deployed on Vercel).
+# Secrets are never committed: values marked `sync: false` are entered in the Render dashboard.
+services:
+  - type: web
+    name: safeher-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    branch: main
+    autoDeploy: true
+    # Dev dependencies (TypeScript, Prisma CLI, tsx for the demo seed) are needed to build and migrate.
+    buildCommand: npm ci --include=dev && npm run build
+    # Migrations are additive and applied with `migrate deploy` (never `reset`). The demo seed is
+    # idempotent (upserts only) and creates FICTIONAL demo data; turn RUN_DEMO_SEED off once seeded.
+    startCommand: npx prisma migrate deploy && if [ "$RUN_DEMO_SEED" = "true" ]; then npm run db:seed; fi && node dist/src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      - key: NODE_ENV
+        value: production
+      # Keep demo mode: DEMO banner, fictional data, simulated messaging.
+      - key: APP_MODE
+        value: demo
+      - key: ENABLE_SIMULATOR
+        value: "true"
+      - key: RUN_DEMO_SEED
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      # Browser -> Vercel rewrite -> Render load balancer -> API: two proxies.
+      - key: TRUST_PROXY
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # Render free instances have no persistent disk: refuse audio uploads instead of losing evidence.
+      - key: AUDIO_STORAGE_MODE
+        value: disabled
+      # --- Entered in the dashboard (never committed) ---
+      - key: DATABASE_URL          # hosted MySQL, TLS required, e.g. mysql://USER:PASS@HOST:PORT/DB?sslaccept=strict
+        sync: false
+      - key: FRONTEND_ORIGIN       # e.g. https://safeher.vercel.app
+        sync: false
+      - key: PUBLIC_APP_URL        # same as FRONTEND_ORIGIN
+        sync: false
+      - key: DATA_ENCRYPTION_KEY   # generate locally: openssl rand -base64 32 — KEEP A COPY OFFLINE
+        sync: false
+      - key: HASH_PEPPER           # generate locally: openssl rand -base64 32 — KEEP A COPY OFFLINE
+        sync: false
+      # Safe to auto-generate (losing them only signs users out / rotates the gateway key).
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GATEWAY_SHARED_SECRET
+        generateValue: true

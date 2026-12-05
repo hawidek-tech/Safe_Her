@@ -92,6 +92,7 @@ const amHelp: HelpDict = {
   },
   referral: { field: { reportPeriod: 'ሪፖርት፦ የተከሰተበት ጊዜ', reportRegion: 'ሪፖርት፦ ክልል', reportDescription: 'ሪፖርት፦ ሙሉ መግለጫዎ' } },
   basicPhone: { simulatorOnly: 'የማሳያ ሲሙሌተር ብቻ — እነዚህ ኮዶች በእውነተኛ ስልኮች ላይ አይሰሩም።' },
+  audio: { unavailable: 'የድምፅ ቀረጻ በዚህ ሰርቨር ላይ ገና አይገኝም። ምንም አይቀረጽም፣ አይቀመጥም።' },
   routeError: { title: 'ይህ ገጽ ሊከፈት አልቻለም', body: 'የኢንተርኔት ግንኙነትዎን ፈትሸው እንደገና ይሞክሩ። እነዚህ ገጾች ያለ ኢንተርኔት ይሰራሉ፦' },
   drafts: {
     save: 'ረቂቁን በዚህ መሣሪያ ላይ አስቀምጥ', saved: 'ረቂቁ በዚህ መሣሪያ ላይ ተቀምጧል ({{time}})።',

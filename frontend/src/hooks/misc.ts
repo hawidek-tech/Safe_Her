@@ -73,7 +73,7 @@ export function useRealtime(handlers: Record<string, (payload: never) => void>) 
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
-    socket ??= io({ path: '/socket.io', withCredentials: true, transports: ['websocket', 'polling'] });
+    socket ??= io({ path: '/socket.io', withCredentials: true, transports: ['polling', 'websocket'] });
     if (!socket.connected) socket.connect();
     const entries = Object.keys(ref.current).map((evt) => {
       const fn = (p: unknown) => ref.current[evt]?.(p as never);

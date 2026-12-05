@@ -92,6 +92,7 @@ const omHelp: HelpDict = {
   },
   referral: { field: { reportPeriod: 'Gabaasa: yeroo itti raawwatame', reportRegion: 'Gabaasa: naannoo', reportDescription: 'Gabaasa: ibsa kee guutuu' } },
   basicPhone: { simulatorOnly: 'Fakkeessaa agarsiisaa qofa — koodonni kunneen bilbila dhugaa irratti hin hojjetan.' },
+  audio: { unavailable: 'Waraabbiin sagalee sarvarii kana irratti ammallee hin jiru. Homtuu hin waraabamu, hin kuufamus.' },
   routeError: { title: 'Fuulli kun banamuu hin dandeenye', body: 'Walqunnamtii interneetii kee ilaalii irra deebi\'ii yaali. Fuulonni kunneen interneetii malee hojjetu:' },
   drafts: {
     save: 'Qophii meeshaa kana irratti olkaa\'i', saved: 'Qophiin meeshaa kana irratti olkaa\'ameera ({{time}}).',

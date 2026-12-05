@@ -22,6 +22,8 @@ const schema = z.object({
   HASH_PEPPER: z.string().min(16),
   COOKIE_SECURE: bool,
   TRUST_PROXY: bool,
+  /** Number of proxies in front of the API (e.g. Vercel rewrite + Render = 2). Used only when TRUST_PROXY is on. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
 
   // Gateways
   GATEWAY_SHARED_SECRET: z.string().min(16),
@@ -51,6 +53,8 @@ const schema = z.object({
 
   // Storage / retention
   AUDIO_STORAGE_DIR: z.string().default('./storage/audio'),
+  /** 'disabled' when the server has no persistent storage (e.g. Render free tier): uploads are refused, never silently lost. */
+  AUDIO_STORAGE_MODE: z.enum(['local', 'disabled']).default('local'),
   AUDIO_MAX_BYTES: z.coerce.number().default(10 * 1024 * 1024),
   AUDIO_RETENTION_DAYS: z.coerce.number().default(30),
   REPORT_RETENTION_DAYS: z.coerce.number().default(730),

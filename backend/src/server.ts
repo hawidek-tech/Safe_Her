@@ -52,7 +52,7 @@ async function startupChecks() {
     for (const [k, v] of [['FRONTEND_ORIGIN', env.FRONTEND_ORIGIN], ['PUBLIC_APP_URL', env.PUBLIC_APP_URL]] as const) {
       if (!v.startsWith('https://')) console.warn(`[startup] WARNING: ${k} is not https:// — location links and cookies need HTTPS in production.`);
     }
-    if (env.ENABLE_SIMULATOR) console.warn('[startup] WARNING: ENABLE_SIMULATOR requested in production (it is forced off).');
+    if (env.APP_MODE === 'demo') console.warn('[startup] NOTE: demo mode on a production server — fictional data, simulated channels and the simulator are enabled; do not use for real survivors.');
   }
 }
 

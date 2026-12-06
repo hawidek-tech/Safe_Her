@@ -202,6 +202,8 @@ export interface SystemStatus {
   simulated: { sms: boolean; push: boolean; voice: boolean; ivr: boolean; dispatch: boolean };
   simulatorEnabled: boolean;
   assistant: 'curated' | 'anthropic';
+  /** false when the server has no persistent storage: audio recording is unavailable. */
+  audioAvailable?: boolean;
 }
 
 export type ResponderStatus = 'APPLIED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'REVOKED';

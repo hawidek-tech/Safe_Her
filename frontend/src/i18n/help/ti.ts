@@ -92,6 +92,7 @@ const tiHelp: HelpDict = {
   },
   referral: { field: { reportPeriod: 'ጸብጻብ፦ እዋን ዝተፈጸመሉ', reportRegion: 'ጸብጻብ፦ ክልል', reportDescription: 'ጸብጻብ፦ ምሉእ መግለጺኹም' } },
   basicPhone: { simulatorOnly: 'ናይ ምርኢት ሲሙሌተር ጥራይ — እዞም ኮዳት ኣብ ሓቀኛ ስልክታት ኣይሰርሑን።' },
+  audio: { unavailable: 'ምቕዳሕ ድምጺ ኣብዚ ሰርቨር ገና የለን። ዋላ ሓደ ኣይቅዳሕን፣ ኣይዕቀብን።' },
   routeError: { title: 'እዚ ገጽ ክኽፈት ኣይከኣለን', body: 'ናይ ኢንተርነት ርክብኩም ፈቲሽኩም ደጊምኩም ፈትኑ። እዞም ገጻት ብዘይ ኢንተርነት ይሰርሑ፦' },
   drafts: {
     save: 'ንድፊ ኣብዚ መሳርሒ ዓቕብ', saved: 'ንድፊ ኣብዚ መሳርሒ ተዓቂቡ ({{time}})።',

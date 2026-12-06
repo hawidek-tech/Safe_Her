@@ -11,7 +11,7 @@ import { useVoiceTrigger } from '../../hooks/useVoiceTrigger';
 import { SOSButton } from '../../components/SOSButton';
 import { AttemptBadge, EmergencyBadge } from '../../components/status';
 import { Alert, Badge, Button, Card, CardTitle, Checkbox, Input, PageHeader, cx } from '../../components/ui';
-import { useIsDemo } from '../../contexts/SystemContext';
+import { useIsDemo, useSystem } from '../../contexts/SystemContext';
 import { ReadAloud } from '../../components/brand';
 import type { EmergencyEvent } from '../../types';
 
@@ -85,6 +85,7 @@ function AudioRecorder({ eventId, allowed }: { eventId: string; allowed: boolean
   const chunks = useRef<Blob[]>([]);
   const started = useRef(0);
   const supported = typeof window !== 'undefined' && 'MediaRecorder' in window && !!navigator.mediaDevices?.getUserMedia;
+  const serverCanStore = useSystem()?.audioAvailable !== false;
 
   useEffect(() => {
     if (state !== 'recording') return;
@@ -100,6 +101,7 @@ function AudioRecorder({ eventId, allowed }: { eventId: string; allowed: boolean
       </Alert>
     );
   if (!supported) return <Alert tone="neutral" title={t('audio.unsupported')} />;
+  if (!serverCanStore) return <Alert tone="neutral" title={t('audio.unavailable')} />;
 
   const start = async () => {
     setMsg(null);

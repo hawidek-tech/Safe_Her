@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 
-/**
+/
  * Axios client. Session = httpOnly cookie (never readable by JS).
  * CSRF = double-submit: we echo the non-httpOnly `sh_csrf` cookie in a header.
  */
@@ -69,7 +69,7 @@ export function toApiError(e: unknown): ApiErrorShape {
   return { message: 'UNKNOWN', code: 'UNKNOWN' };
 }
 
-/** Unwraps the `{ success, data }` envelope. */
+/ Unwraps the { success, data } envelope. */
 export async function get<T>(url: string, params?: object): Promise<T> {
   return (await api.get(url, { params })).data.data as T;
 }
@@ -83,7 +83,7 @@ export async function del<T>(url: string): Promise<T> {
   return (await api.delete(url)).data.data as T;
 }
 
-/**
+/
  * Human-readable message for an API error: the specific validation messages from the server
  * when present (instead of the generic "Some fields need attention"), otherwise its message.
  */
@@ -94,7 +94,7 @@ export function apiErrorMessage(e: unknown, fallback = 'Something went wrong. Pl
   return err.message;
 }
 
-/** Validation message for one field from a server error, if any. */
+/ Validation message for one field from a server error, if any. */
 export function fieldError(e: unknown, path: string): string | undefined {
   return toApiError(e).details?.find((d) => d.path === path)?.message;
 }

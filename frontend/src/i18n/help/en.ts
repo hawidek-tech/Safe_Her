@@ -93,6 +93,7 @@ const enHelp = {
   },
   referral: { field: { reportPeriod: 'Report: when it happened', reportRegion: 'Report: region', reportDescription: 'Report: your full description' } },
   basicPhone: { simulatorOnly: 'Demo simulator only — these codes do not work on real phones.' },
+  audio: { unavailable: 'Audio recording is not available on this server yet. Nothing is recorded or saved.' },
   routeError: { title: 'This page could not load', body: 'Check your internet connection and try again. These pages work without internet:' },
   drafts: {
     save: 'Save draft on this device', saved: 'Draft saved on this device ({{time}}).',

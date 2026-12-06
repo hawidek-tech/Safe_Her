@@ -9,7 +9,9 @@
 //   when the survivor opts in for a specific event, a time-limited location link.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // native = this machine (local dev/tests); rhel-openssl-3.0.x = Vercel's serverless runtime (Amazon Linux).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

@@ -1,7 +1,7 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://safe-her-backend-dnq3.onrender.com/api/:path*" },
-    { "source": "/socket.io/:path*", "destination": "https://safe-her-backend-dnq3.onrender.com/socket.io/:path*" },
+    { "source": "/api/:path*", "destination": "https://safe-her-chad.onrender.com/api/:path*" },
+    { "source": "/socket.io/:path*", "destination": "https://safe-her-chad.onrender.com/socket.io/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

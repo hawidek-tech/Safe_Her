@@ -3,12 +3,10 @@ import axios, { AxiosError } from 'axios';
 /**
  * Axios client. Session = httpOnly cookie (never readable by JS).
  * CSRF = double-submit: we echo the non-httpOnly `sh_csrf` cookie in a header.
+ * Always same-origin `/api`: in production the frontend host forwards it to the backend (frontend/vercel.json).
+ * Calling the backend's own domain instead would make both cookies cross-site, and sign-in and CSRF would fail.
  */
-export const api = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? ''}/api`,
-  withCredentials: true,
-  timeout: 20_000,
-});
+export const api = axios.create({ baseURL: '/api', withCredentials: true, timeout: 20_000 });
 
 function readCookie(name: string) {
   return document.cookie

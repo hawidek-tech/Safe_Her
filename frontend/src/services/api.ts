@@ -4,7 +4,11 @@ import axios, { AxiosError } from 'axios';
  * Axios client. Session = httpOnly cookie (never readable by JS).
  * CSRF = double-submit: we echo the non-httpOnly `sh_csrf` cookie in a header.
  */
-export const api = axios.create({ baseURL: '/api', withCredentials: true, timeout: 20_000 });
+export const api = axios.create({
+  baseURL: `${import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? ''}/api`,
+  withCredentials: true,
+  timeout: 20_000,
+});
 
 function readCookie(name: string) {
   return document.cookie
